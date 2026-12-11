@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { apiRequest, downloadFile } from '../api';
 import { AppShell } from '../components/AppShell';
+import { ErrorBanner } from '../components/PageFeedback';
 import { FDRRecord, Institution } from '../types';
 
 interface ReportModule {
@@ -23,6 +24,8 @@ export const ReportsAnalytics: React.FC = () => {
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [institution, setInstitution] = useState('All Institutions');
   const [data, setData] = useState<ReportsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     apiRequest<{ institutions: Institution[] }>('/admin/overview/')
@@ -31,12 +34,20 @@ export const ReportsAnalytics: React.FC = () => {
   }, []);
 
   const loadReports = async () => {
-    const params = new URLSearchParams();
-    if (startDate) params.set('start_date', startDate);
-    if (endDate) params.set('end_date', endDate);
-    if (institution !== 'All Institutions') params.set('institution', institution);
-    const res = await apiRequest<ReportsResponse>(`/reports/summary/?${params.toString()}`);
-    setData(res);
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (startDate) params.set('start_date', startDate);
+      if (endDate) params.set('end_date', endDate);
+      if (institution !== 'All Institutions') params.set('institution', institution);
+      const res = await apiRequest<ReportsResponse>(`/reports/summary/?${params.toString()}`);
+      setData(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load regulatory reports.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -113,8 +124,21 @@ export const ReportsAnalytics: React.FC = () => {
         </section>
 
         {/* 8 Report Modules */}
+        {error && <ErrorBanner message={error} onRetry={() => loadReports()} />}
+
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-          {(data?.modules || []).map((mod) => {
+          {loading && !data
+            ? Array.from({ length: 4 }).map((_, idx) => (
+                <article
+                  key={idx}
+                  className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-lg space-y-2"
+                >
+                  <div className="h-4 w-28 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high skeleton animate-pulse" />
+                  <div className="h-7 w-20 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high skeleton animate-pulse" />
+                  <div className="h-3 w-36 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high skeleton animate-pulse" />
+                </article>
+              ))
+            : (data?.modules || []).map((mod) => {
             const colorCls =
               mod.key === 'ocr'
                 ? 'text-success'

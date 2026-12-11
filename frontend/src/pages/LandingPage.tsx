@@ -178,7 +178,7 @@ export const LandingPage: React.FC = () => {
                   <div className="p-gutter-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-gutter-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        01 · INSTITUTION RECORD
+                        STEP 1 — INSTITUTION RECORD
                       </span>
                       <Building2 className="w-4 h-4 text-light-primary dark:text-dark-primary" aria-hidden="true" />
                     </div>
@@ -193,12 +193,16 @@ export const LandingPage: React.FC = () => {
                   <div className="p-gutter-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-gutter-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        02 · MULTI-ENGINE OCR
+                        STEP 2 — MULTI-ENGINE OCR
                       </span>
                       <ScanText className="w-4 h-4 text-light-secondary dark:text-dark-secondary" aria-hidden="true" />
                     </div>
-                    <p className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface">
-                      PaddleOCR · Tesseract · EasyOCR
+                    <p className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface flex flex-wrap items-center gap-x-2">
+                      <span>PaddleOCR</span>
+                      <span className="text-light-outline-variant dark:text-dark-outline-variant">/</span>
+                      <span>Tesseract</span>
+                      <span className="text-light-outline-variant dark:text-dark-outline-variant">/</span>
+                      <span>EasyOCR</span>
                     </p>
                     <p className="text-body-sm text-light-on-warning-container dark:text-dark-on-warning-container">
                       1 field flagged for officer review
@@ -208,7 +212,7 @@ export const LandingPage: React.FC = () => {
                   <div className="p-gutter-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-gutter-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        03 · OFFICER SCRUTINY
+                        STEP 3 — OFFICER SCRUTINY
                       </span>
                       <UserCheck className="w-4 h-4 text-success" aria-hidden="true" />
                     </div>
@@ -223,7 +227,7 @@ export const LandingPage: React.FC = () => {
                   <div className="p-gutter-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-gutter-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        04 · MATURITY TIMELINE
+                        STEP 4 — MATURITY TIMELINE
                       </span>
                       <CalendarClock className="w-4 h-4 text-coral-red" aria-hidden="true" />
                     </div>
@@ -377,10 +381,10 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-gutter-xl py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-md text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           <div className="flex items-center gap-gutter-sm">
             <span className="font-title text-title-md text-light-primary dark:text-dark-primary">FDR360</span>
-            <span>·</span>
+            <span className="text-light-outline-variant dark:text-dark-outline-variant">|</span>
             <span>Institutional Security Deposit &amp; Regulatory Oversight Platform</span>
           </div>
-          <div>Demonstration Interface · Synthetic Regulatory Records Only</div>
+          <div>Demonstration Interface (Synthetic Regulatory Records Only)</div>
         </div>
       </footer>
     </div>

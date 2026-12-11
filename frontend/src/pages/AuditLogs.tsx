@@ -2,19 +2,30 @@ import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { apiRequest, downloadFile } from '../api';
 import { AppShell } from '../components/AppShell';
+import { ErrorBanner, TableSkeletonRows } from '../components/PageFeedback';
 import { AuditLogEntry } from '../types';
 
 export const AuditLogs: React.FC = () => {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [q, setQ] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadLogs = async () => {
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    if (dateFilter) params.set('date', dateFilter);
-    const res = await apiRequest<{ results: AuditLogEntry[] }>(`/audit-logs/?${params.toString()}`);
-    setLogs(res.results);
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (dateFilter) params.set('date', dateFilter);
+      const res = await apiRequest<{ results: AuditLogEntry[] }>(`/audit-logs/?${params.toString()}`);
+      setLogs(res.results);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load audit logs.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -52,6 +63,8 @@ export const AuditLogs: React.FC = () => {
             <span>Export Compliance Log</span>
           </button>
         </div>
+
+        {error && <ErrorBanner message={error} onRetry={() => loadLogs()} />}
 
         <section className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md overflow-hidden">
           <div className="p-gutter-md border-b border-light-outline dark:border-dark-outline flex flex-wrap gap-gutter-sm">
@@ -94,21 +107,35 @@ export const AuditLogs: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline dark:divide-dark-outline font-mono text-mono-sm">
-                {logs.map((row) => (
-                  <tr key={row.id}>
-                    <td className="px-gutter-md py-2.5 whitespace-nowrap">{row.timestamp_display}</td>
-                    <td className="px-gutter-md py-2.5 font-body">{row.user_name}</td>
-                    <td className="px-gutter-md py-2.5 font-body">{row.user_role}</td>
-                    <td className="px-gutter-md py-2.5 font-body">{row.institution_name}</td>
-                    <td className="px-gutter-md py-2.5 font-body">{row.action}</td>
-                    <td className="px-gutter-md py-2.5 text-light-primary dark:text-dark-primary">
-                      {row.record_id}
+                {loading && logs.length === 0 ? (
+                  <TableSkeletonRows columns={9} rows={5} />
+                ) : (
+                  logs.map((row) => (
+                    <tr key={row.id}>
+                      <td className="px-gutter-md py-2.5 whitespace-nowrap">{row.timestamp_display}</td>
+                      <td className="px-gutter-md py-2.5 font-body">{row.user_name}</td>
+                      <td className="px-gutter-md py-2.5 font-body">{row.user_role}</td>
+                      <td className="px-gutter-md py-2.5 font-body">{row.institution_name}</td>
+                      <td className="px-gutter-md py-2.5 font-body">{row.action}</td>
+                      <td className="px-gutter-md py-2.5 text-light-primary dark:text-dark-primary">
+                        {row.record_id}
+                      </td>
+                      <td className="px-gutter-md py-2.5">{row.previous_state}</td>
+                      <td className="px-gutter-md py-2.5 text-success">{row.new_state}</td>
+                      <td className="px-gutter-md py-2.5">{row.session_ref}</td>
+                    </tr>
+                  ))
+                )}
+                {!loading && logs.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                    >
+                      No audit events match the selected filter.
                     </td>
-                    <td className="px-gutter-md py-2.5">{row.previous_state}</td>
-                    <td className="px-gutter-md py-2.5 text-success">{row.new_state}</td>
-                    <td className="px-gutter-md py-2.5">{row.session_ref}</td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>

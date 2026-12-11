@@ -26,17 +26,22 @@ export const OfficerScrutinyWorkspace: React.FC = () => {
   const isOfficer = user?.role === 'OFFICER' || user?.role === 'ADMIN';
 
   const loadQueue = async () => {
-    const res = await apiRequest<ScrutinyResponse>('/scrutiny/queue/');
-    setData(res);
-    const fdrParam = searchParams.get('fdr');
-    const chosen =
-      (fdrParam ? res.results.find((r) => String(r.id) === fdrParam) : null) ||
-      (selected ? res.results.find((r) => r.id === selected.id) : null) ||
-      res.results[0] ||
-      null;
-    if (chosen) {
-      setSelected(chosen);
-      setNotes(chosen.officer_notes || '');
+    setErrorMsg('');
+    try {
+      const res = await apiRequest<ScrutinyResponse>('/scrutiny/queue/');
+      setData(res);
+      const fdrParam = searchParams.get('fdr');
+      const chosen =
+        (fdrParam ? res.results.find((r) => String(r.id) === fdrParam) : null) ||
+        (selected ? res.results.find((r) => r.id === selected.id) : null) ||
+        res.results[0] ||
+        null;
+      if (chosen) {
+        setSelected(chosen);
+        setNotes(chosen.officer_notes || '');
+      }
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : 'Unable to load scrutiny queue.');
     }
   };
 
@@ -86,7 +91,7 @@ export const OfficerScrutinyWorkspace: React.FC = () => {
           {!isOfficer && (
             <div className="inline-flex items-center gap-2 px-gutter-md py-1.5 rounded bg-light-warning-container dark:bg-dark-warning-container text-light-on-warning-container dark:text-dark-on-warning-container text-body-sm">
               <Lock className="w-4 h-4" />
-              <span>Read-only Institutional View · Officer credentials required for sign-off</span>
+              <span>Read-only Institutional View — Officer credentials required for sign-off</span>
             </div>
           )}
         </div>
@@ -171,7 +176,7 @@ export const OfficerScrutinyWorkspace: React.FC = () => {
                     <div className="flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-sm">
                       <span>{item.amount_formatted}</span>
                       <span>
-                        {item.discrepancy_count} Discrepancy · {item.remaining_days ?? '—'}d
+                        {item.discrepancy_count} Discrepancy | {item.remaining_days ?? '—'}d
                       </span>
                     </div>
                   </button>
@@ -186,7 +191,7 @@ export const OfficerScrutinyWorkspace: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
                   <div>
                     <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
-                      CASE #{selected.case_number || selected.fdr_code} · SUBMITTED{' '}
+                      CASE #{selected.case_number || selected.fdr_code} | SUBMITTED{' '}
                       {selected.issue_date_display}
                     </span>
                     <h2 className="font-headline text-headline-md">

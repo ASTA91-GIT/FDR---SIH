@@ -44,11 +44,16 @@ export const Administration: React.FC = () => {
   const isAdmin = user?.role === 'ADMIN';
 
   const loadOverview = async () => {
-    const res = await apiRequest<AdminOverview>('/admin/overview/');
-    setData(res);
-    setRuleProfile(res.settings.rule_profile_code);
-    setConsensus(res.settings.ocr_consensus_threshold);
-    setAlertDays(res.settings.maturity_alert_days);
+    setErr('');
+    try {
+      const res = await apiRequest<AdminOverview>('/admin/overview/');
+      setData(res);
+      setRuleProfile(res.settings.rule_profile_code);
+      setConsensus(res.settings.ocr_consensus_threshold);
+      setAlertDays(res.settings.maturity_alert_days);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to load administration settings.');
+    }
   };
 
   useEffect(() => {
@@ -186,9 +191,12 @@ export const Administration: React.FC = () => {
             <p className="font-title text-title-md text-success mt-1">
               {data ? `${data.health.ocr_ready_count} / 3 Engines Installed` : 'Checking...'}
             </p>
-            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
-              Tesseract ({data?.health.ocr_engines.tesseract.available ? 'Ready' : 'Missing'}) · EasyOCR (
-              {data?.health.ocr_engines.easyocr.available ? 'Ready' : 'Missing'}) · PyMuPDF
+            <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5 flex flex-wrap gap-x-2">
+              <span>Tesseract ({data?.health.ocr_engines.tesseract.available ? 'Ready' : 'Missing'})</span>
+              <span>|</span>
+              <span>EasyOCR ({data?.health.ocr_engines.easyocr.available ? 'Ready' : 'Missing'})</span>
+              <span>|</span>
+              <span>PyMuPDF</span>
             </p>
           </article>
           <article className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-lg">

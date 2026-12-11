@@ -20,17 +20,22 @@ export const DiscrepancyManagement: React.FC = () => {
   const [err, setErr] = useState('');
 
   const loadData = async (t = typeFilter) => {
-    const params = new URLSearchParams();
-    if (t !== 'All Discrepancy Types') params.set('type', t);
-    const res = await apiRequest<DiscrepancyResponse>(`/discrepancies/?${params.toString()}`);
-    setData(res);
-    if (res.results.length > 0) {
-      const nextSel = (selected && res.results.find((r) => r.id === selected.id)) || res.results[0];
-      setSelected(nextSel);
-      setNotes(nextSel.resolution_notes || '');
-    } else {
-      setSelected(null);
-      setNotes('');
+    setErr('');
+    try {
+      const params = new URLSearchParams();
+      if (t !== 'All Discrepancy Types') params.set('type', t);
+      const res = await apiRequest<DiscrepancyResponse>(`/discrepancies/?${params.toString()}`);
+      setData(res);
+      if (res.results.length > 0) {
+        const nextSel = (selected && res.results.find((r) => r.id === selected.id)) || res.results[0];
+        setSelected(nextSel);
+        setNotes(nextSel.resolution_notes || '');
+      } else {
+        setSelected(null);
+        setNotes('');
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to load discrepancy queue.');
     }
   };
 
@@ -199,8 +204,10 @@ export const DiscrepancyManagement: React.FC = () => {
             {selected ? (
               <>
                 <div className="border-b border-light-outline dark:border-dark-outline pb-gutter-sm">
-                  <span className="font-mono text-mono-sm text-error dark:text-dark-on-error-container uppercase">
-                    {selected.severity_display} · {selected.type_display}
+                  <span className="font-mono text-mono-sm text-error dark:text-dark-on-error-container uppercase flex items-center gap-2">
+                    <span>{selected.severity_display}</span>
+                    <span>/</span>
+                    <span>{selected.type_display}</span>
                   </span>
                   <h2 className="font-title text-title-lg mt-0.5">{selected.fdr_number}</h2>
                 </div>

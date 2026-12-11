@@ -109,15 +109,15 @@ function createCurvedBondRibbonTexture(dark: boolean): HTMLCanvasElement {
   // Embossed bond typography along ribbon
   c.fillStyle = '#F3B33E';
   c.font = '700 12px "Source Code Pro", monospace';
-  c.fillText('CUSTODY BOND · SBI/FDR/2026/084921', 26, 44);
+  c.fillText('CUSTODY BOND / SBI/FDR/2026/084921', 26, 44);
 
   c.fillStyle = '#FFFFFF';
   c.font = '700 28px "Source Code Pro", monospace';
-  c.fillText('₹ 35,00,000.00  ·  AICTE LIEN', 26, 94);
+  c.fillText('₹ 35,00,000.00  |  AICTE LIEN', 26, 94);
 
   c.fillStyle = '#EBDCFF';
   c.font = '600 13px "Source Code Pro", monospace';
-  c.fillText('LOCK-IN: 12/08/2026  →  MATURITY: 12/08/2028  ·  7.15% P.A.', 26, 134);
+  c.fillText('LOCK-IN: 12/08/2026  →  MATURITY: 12/08/2028  |  7.15% P.A.', 26, 134);
 
   return tex;
 }
@@ -593,7 +593,7 @@ export const Hero3DReveal: React.FC<Hero3DRevealProps> = ({ isDark, heroRef }) =
         sceneCtx.font = '600 11px "Source Code Pro", monospace';
         sceneCtx.textAlign = 'right';
         sceneCtx.fillText(
-          'CUSTODY TUMBLER // CURVED DEPOSIT BOND · 3-ENGINE LOCK',
+          'CUSTODY TUMBLER // CURVED DEPOSIT BOND / 3-ENGINE LOCK',
           width - 28,
           height - 22
         );

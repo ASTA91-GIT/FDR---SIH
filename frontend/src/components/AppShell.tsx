@@ -191,7 +191,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body min-h-screen flex">
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden lg:flex shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex-col justify-between transition-all duration-surface-enter ${
+        className={`hidden lg:flex shrink-0 bg-light-surface-container dark:bg-dark-surface-container border-r border-light-outline dark:border-dark-outline min-h-screen flex-col justify-between transition-[width] duration-surface-enter ${
           collapsed ? 'w-16' : 'w-60'
         }`}
       >

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiRequest } from '../api';
 import { AppShell } from '../components/AppShell';
+import { ErrorBanner, TableSkeletonRows } from '../components/PageFeedback';
 import { StatusBadge } from '../components/StatusBadge';
 import { FDRRecord, Institution } from '../types';
 
@@ -41,13 +42,23 @@ export const MaturityMonitoring: React.FC = () => {
   const [calYear, setCalYear] = useState(2026);
   const [calMonth, setCalMonth] = useState(11); // 0-indexed: 11 = December 2026
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadData = async () => {
-    const params = new URLSearchParams();
-    if (institution !== 'All Institutions') params.set('institution', institution);
-    if (bucket) params.set('bucket', bucket);
-    const res = await apiRequest<MaturityResponse>(`/maturity/summary/?${params.toString()}`);
-    setData(res);
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (institution !== 'All Institutions') params.set('institution', institution);
+      if (bucket) params.set('bucket', bucket);
+      const res = await apiRequest<MaturityResponse>(`/maturity/summary/?${params.toString()}`);
+      setData(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load maturity schedule.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -112,6 +123,8 @@ export const MaturityMonitoring: React.FC = () => {
         </div>
 
         {/* 5 Maturity Buckets */}
+        {error && <ErrorBanner message={error} onRetry={() => loadData()} />}
+
         <section className="grid grid-cols-2 md:grid-cols-5 gap-gutter-md">
           {[
             { key: 'expired', label: 'Expired FDRs', val: data?.buckets.expired ?? 0, border: 'border-error/50', text: 'text-error dark:text-dark-on-error-container' },
@@ -246,43 +259,47 @@ export const MaturityMonitoring: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline dark:divide-dark-outline">
-                  {displayedObligations.map((ob) => {
-                    const expired = ob.remaining_days !== null && ob.remaining_days < 0;
-                    return (
-                      <tr key={ob.id}>
-                        <td className="px-gutter-md py-2.5 font-mono text-light-primary dark:text-dark-primary">
-                          {ob.fdr_number}
-                        </td>
-                        <td className="px-gutter-md py-2.5">{ob.institution_short}</td>
-                        <td className="px-gutter-md py-2.5 font-mono tabular-nums">{ob.amount_formatted}</td>
-                        <td
-                          className={`px-gutter-md py-2.5 font-mono ${
-                            expired
-                              ? 'text-error dark:text-dark-on-error-container'
-                              : 'text-light-on-warning-container dark:text-dark-on-warning-container'
-                          }`}
-                        >
-                          {ob.maturity_date_display} (
-                          {expired ? 'Expired' : `${ob.remaining_days}d`})
-                        </td>
-                        <td className="px-gutter-md py-2.5">
-                          <StatusBadge
-                            label={expired ? 'Escalated to RO' : 'Notice Sent'}
-                            variant={expired ? 'error' : 'warning'}
-                          />
-                        </td>
-                        <td className="px-gutter-md py-2.5 text-right">
-                          <Link
-                            to="/renewals"
-                            className="text-light-secondary dark:text-dark-secondary hover:underline"
+                  {loading && !data ? (
+                    <TableSkeletonRows columns={6} rows={4} />
+                  ) : (
+                    displayedObligations.map((ob) => {
+                      const expired = ob.remaining_days !== null && ob.remaining_days < 0;
+                      return (
+                        <tr key={ob.id}>
+                          <td className="px-gutter-md py-2.5 font-mono text-light-primary dark:text-dark-primary">
+                            {ob.fdr_number}
+                          </td>
+                          <td className="px-gutter-md py-2.5">{ob.institution_short}</td>
+                          <td className="px-gutter-md py-2.5 font-mono tabular-nums">{ob.amount_formatted}</td>
+                          <td
+                            className={`px-gutter-md py-2.5 font-mono ${
+                              expired
+                                ? 'text-error dark:text-dark-on-error-container'
+                                : 'text-light-on-warning-container dark:text-dark-on-warning-container'
+                            }`}
                           >
-                            {expired ? 'Replace FDR' : 'Initiate Renewal'}
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {displayedObligations.length === 0 && (
+                            {ob.maturity_date_display} (
+                            {expired ? 'Expired' : `${ob.remaining_days}d`})
+                          </td>
+                          <td className="px-gutter-md py-2.5">
+                            <StatusBadge
+                              label={expired ? 'Escalated to RO' : 'Notice Sent'}
+                              variant={expired ? 'error' : 'warning'}
+                            />
+                          </td>
+                          <td className="px-gutter-md py-2.5 text-right">
+                            <Link
+                              to="/renewals"
+                              className="text-light-secondary dark:text-dark-secondary hover:underline"
+                            >
+                              {expired ? 'Replace FDR' : 'Initiate Renewal'}
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                  {!loading && displayedObligations.length === 0 && (
                     <tr>
                       <td colSpan={6} className="px-gutter-lg py-gutter-xl text-center text-light-on-surface-variant">
                         No obligations match the current filter.

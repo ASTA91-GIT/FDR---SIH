@@ -30,19 +30,24 @@ export const ReleaseRefundRequests: React.FC = () => {
   const isOfficer = user?.role === 'OFFICER' || user?.role === 'ADMIN';
 
   const loadData = async () => {
-    const [relRes, fdrRes] = await Promise.all([
-      apiRequest<{ results: ReleaseRequest[] }>('/releases/'),
-      apiRequest<{ results: FDRRecord[] }>('/fdrs/'),
-    ]);
-    setItems(relRes.results);
-    setFdrs(fdrRes.results);
-    const chosen = (selected && relRes.results.find((r) => r.id === selected.id)) || relRes.results[0] || null;
-    if (chosen) {
-      setSelected(chosen);
-      setRemarks(chosen.officer_remarks || '');
-    }
-    if (!newFdrId && fdrRes.results.length > 0) {
-      setNewFdrId(String(fdrRes.results[0].id));
+    setErr('');
+    try {
+      const [relRes, fdrRes] = await Promise.all([
+        apiRequest<{ results: ReleaseRequest[] }>('/releases/'),
+        apiRequest<{ results: FDRRecord[] }>('/fdrs/'),
+      ]);
+      setItems(relRes.results);
+      setFdrs(fdrRes.results);
+      const chosen = (selected && relRes.results.find((r) => r.id === selected.id)) || relRes.results[0] || null;
+      if (chosen) {
+        setSelected(chosen);
+        setRemarks(chosen.officer_remarks || '');
+      }
+      if (!newFdrId && fdrRes.results.length > 0) {
+        setNewFdrId(String(fdrRes.results[0].id));
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to load release requests.');
     }
   };
 
@@ -151,7 +156,7 @@ export const ReleaseRefundRequests: React.FC = () => {
                     : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline dark:border-dark-outline'
                 }`}
               >
-                {req.request_number} · {req.fdr_number}
+                {req.request_number} — {req.fdr_number}
               </button>
             ))}
           </div>
@@ -163,7 +168,7 @@ export const ReleaseRefundRequests: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-md">
               <div>
                 <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
-                  {selected.request_number} · SUBMITTED {selected.submitted_date_display}
+                  {selected.request_number} | SUBMITTED {selected.submitted_date_display}
                 </span>
                 <h2 className="font-headline text-headline-md">
                   {selected.institution_name} — {selected.fdr_number} ({selected.amount_formatted})
@@ -200,7 +205,7 @@ export const ReleaseRefundRequests: React.FC = () => {
                           : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                       }`}
                     >
-                      0{stepNum} · {isComplete ? 'COMPLETE' : isCurrent ? 'IN PROGRESS' : 'PENDING'}
+                      Stage {stepNum}: {isComplete ? 'COMPLETE' : isCurrent ? 'IN PROGRESS' : 'PENDING'}
                     </span>
                     <p className="font-medium mt-0.5">{stageTitle}</p>
                   </div>

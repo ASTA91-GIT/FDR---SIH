@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Download, Plus } from 'lucide-react';
 import { apiRequest, downloadFile } from '../api';
 import { AppShell } from '../components/AppShell';
+import { ErrorBanner, TableSkeletonRows } from '../components/PageFeedback';
 import { StatusBadge } from '../components/StatusBadge';
 import { FDRRecord } from '../types';
 
@@ -28,15 +29,25 @@ export const InstitutionDashboard: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Statuses');
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadDashboard = async (q = search, st = statusFilter, p = page) => {
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    if (st !== 'All Statuses') params.set('status', st);
-    params.set('page', String(p));
-    params.set('page_size', '6');
-    const res = await apiRequest<DashboardSummary>(`/dashboard/summary/?${params.toString()}`);
-    setData(res);
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (st !== 'All Statuses') params.set('status', st);
+      params.set('page', String(p));
+      params.set('page_size', '6');
+      const res = await apiRequest<DashboardSummary>(`/dashboard/summary/?${params.toString()}`);
+      setData(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load dashboard summary.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -100,6 +111,8 @@ export const InstitutionDashboard: React.FC = () => {
         </div>
 
         {/* 6 Summary Metrics */}
+        {error && <ErrorBanner message={error} onRetry={() => loadDashboard()} />}
+
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-gutter-md" aria-label="Summary metrics">
           <article className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-lg flex flex-col gap-gutter-xs">
             <span className="text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total FDRs</span>
@@ -162,7 +175,7 @@ export const InstitutionDashboard: React.FC = () => {
                   </div>
                   <div className="h-2.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-300 ${
+                      className={`h-full transition-[width] duration-200 ${
                         row.color === 'success'
                           ? 'bg-success'
                           : row.color === 'warm-yellow'
@@ -200,7 +213,7 @@ export const InstitutionDashboard: React.FC = () => {
                   <div key={m.label} className="flex flex-col items-center gap-gutter-xs h-full justify-end">
                     <span className="font-mono text-mono-sm tabular-nums">{m.count}</span>
                     <div
-                      className={`w-full ${barCls} rounded-t transition-all`}
+                      className={`w-full ${barCls} rounded-t transition-[height] duration-200`}
                       style={{ height: `${pct}%` }}
                       title={`${m.label}: ${m.count} FDRs`}
                     />
@@ -229,7 +242,7 @@ export const InstitutionDashboard: React.FC = () => {
                   <div key={d.year} className="flex flex-col items-center gap-gutter-xs h-full justify-end">
                     <span className="font-mono text-mono-sm tabular-nums">{d.label}</span>
                     <div
-                      className={`w-full rounded-t transition-all ${
+                      className={`w-full rounded-t transition-[height] duration-200 ${
                         isLatest
                           ? 'bg-light-primary dark:bg-dark-primary'
                           : idx === arr.length - 2
@@ -304,56 +317,70 @@ export const InstitutionDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline dark:divide-dark-outline text-body-md">
-                {(data?.recent_fdrs || []).map((fdr) => {
-                  const act = getRowAction(fdr);
-                  return (
-                    <tr
-                      key={fdr.id}
-                      className="group hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                {loading && !data ? (
+                  <TableSkeletonRows columns={8} rows={4} />
+                ) : (
+                  (data?.recent_fdrs || []).map((fdr) => {
+                    const act = getRowAction(fdr);
+                    return (
+                      <tr
+                        key={fdr.id}
+                        className="group hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                      >
+                        <td className="px-gutter-lg py-gutter-md font-mono text-mono-md text-light-primary dark:text-dark-primary">
+                          {fdr.fdr_number}
+                        </td>
+                        <td className="px-gutter-lg py-gutter-md">{fdr.bank_name}</td>
+                        <td className="px-gutter-lg py-gutter-md font-mono tabular-nums">
+                          {fdr.amount_formatted}
+                        </td>
+                        <td className="px-gutter-lg py-gutter-md font-mono tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {fdr.issue_date_display}
+                        </td>
+                        <td className="px-gutter-lg py-gutter-md font-mono tabular-nums">
+                          {fdr.maturity_date_display}
+                        </td>
+                        <td className="px-gutter-lg py-gutter-md">
+                          <StatusBadge
+                            label={fdr.verification_status_display}
+                            variant={undefined}
+                          />
+                        </td>
+                        <td className="px-gutter-lg py-gutter-md">
+                          <span
+                            className={`text-body-sm ${
+                              fdr.remaining_days !== null && fdr.remaining_days <= 30
+                                ? 'text-light-on-warning-container dark:text-dark-on-warning-container font-medium'
+                                : ''
+                            }`}
+                          >
+                            {fdr.remaining_days !== null && fdr.remaining_days >= 0 && fdr.remaining_days <= 30
+                              ? `Maturing in ${fdr.remaining_days}d`
+                              : fdr.admin_status_display}
+                          </span>
+                        </td>
+                        <td className="px-gutter-lg py-gutter-md text-right">
+                          <Link
+                            to={act.to}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
+                          >
+                            {act.label}
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+                {!loading && (data?.recent_fdrs || []).length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="px-gutter-lg py-gutter-xl text-center text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
                     >
-                      <td className="px-gutter-lg py-gutter-md font-mono text-mono-md text-light-primary dark:text-dark-primary">
-                        {fdr.fdr_number}
-                      </td>
-                      <td className="px-gutter-lg py-gutter-md">{fdr.bank_name}</td>
-                      <td className="px-gutter-lg py-gutter-md font-mono tabular-nums">
-                        {fdr.amount_formatted}
-                      </td>
-                      <td className="px-gutter-lg py-gutter-md font-mono tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        {fdr.issue_date_display}
-                      </td>
-                      <td className="px-gutter-lg py-gutter-md font-mono tabular-nums">
-                        {fdr.maturity_date_display}
-                      </td>
-                      <td className="px-gutter-lg py-gutter-md">
-                        <StatusBadge
-                          label={fdr.verification_status_display}
-                          variant={undefined}
-                        />
-                      </td>
-                      <td className="px-gutter-lg py-gutter-md">
-                        <span
-                          className={`text-body-sm ${
-                            fdr.remaining_days !== null && fdr.remaining_days <= 30
-                              ? 'text-light-on-warning-container dark:text-dark-on-warning-container font-medium'
-                              : ''
-                          }`}
-                        >
-                          {fdr.remaining_days !== null && fdr.remaining_days >= 0 && fdr.remaining_days <= 30
-                            ? `Maturing in ${fdr.remaining_days}d`
-                            : fdr.admin_status_display}
-                        </span>
-                      </td>
-                      <td className="px-gutter-lg py-gutter-md text-right">
-                        <Link
-                          to={act.to}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline dark:border-dark-outline text-label-md hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
-                        >
-                          {act.label}
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
+                      No FDR submissions match the current filter.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Download, Plus, X } from 'lucide-react';
 import { apiRequest, downloadFile } from '../api';
 import { AppShell } from '../components/AppShell';
+import { ErrorBanner, TableSkeletonRows } from '../components/PageFeedback';
 import { StatusBadge } from '../components/StatusBadge';
 import { FDRRecord, Institution } from '../types';
 
@@ -11,6 +12,8 @@ export const FDRRepository: React.FC = () => {
   const [records, setRecords] = useState<FDRRecord[]>([]);
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [selected, setSelected] = useState<FDRRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const [q, setQ] = useState(searchParams.get('q') || '');
   const [institution, setInstitution] = useState('All Institutions');
@@ -32,13 +35,21 @@ export const FDRRepository: React.FC = () => {
     if (issueDate) params.set('issue_date', issueDate);
     if (amountBand !== 'Amount: Any') params.set('amount_band', amountBand);
 
-    const res = await apiRequest<{ results: FDRRecord[] }>(`/fdrs/?${params.toString()}`);
-    setRecords(res.results);
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest<{ results: FDRRecord[] }>(`/fdrs/?${params.toString()}`);
+      setRecords(res.results);
 
-    const fdrParam = searchParams.get('fdr');
-    if (fdrParam) {
-      const match = res.results.find((r) => String(r.id) === fdrParam);
-      if (match) setSelected(match);
+      const fdrParam = searchParams.get('fdr');
+      if (fdrParam) {
+        const match = res.results.find((r) => String(r.id) === fdrParam);
+        if (match) setSelected(match);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load FDR records.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -93,6 +104,8 @@ export const FDRRepository: React.FC = () => {
         </div>
 
         {/* Dense 8-Control Filter Bar */}
+        {error && <ErrorBanner message={error} onRetry={() => fetchRecords()} />}
+
         <section
           className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md"
           aria-label="Repository filters"
@@ -202,54 +215,58 @@ export const FDRRepository: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline dark:divide-dark-outline text-body-sm">
-                {records.map((rec) => (
-                  <tr
-                    key={rec.id}
-                    onClick={() => setSelected(rec)}
-                    className="cursor-pointer group hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
-                  >
-                    <td className="px-gutter-md py-2.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {rec.fdr_code}
-                    </td>
-                    <td className="px-gutter-md py-2.5 font-mono text-mono-sm text-light-primary dark:text-dark-primary">
-                      {rec.fdr_number}
-                    </td>
-                    <td className="px-gutter-md py-2.5">{rec.institution_short}</td>
-                    <td className="px-gutter-md py-2.5">{rec.bank_name}</td>
-                    <td className="px-gutter-md py-2.5 font-mono tabular-nums font-medium">
-                      {rec.amount_formatted}
-                    </td>
-                    <td className="px-gutter-md py-2.5 font-mono tabular-nums">{rec.issue_date_display}</td>
-                    <td className="px-gutter-md py-2.5 font-mono tabular-nums">{rec.maturity_date_display}</td>
-                    <td
-                      className={`px-gutter-md py-2.5 font-mono tabular-nums ${
-                        rec.remaining_days !== null && rec.remaining_days < 0
-                          ? 'text-error font-semibold'
-                          : rec.remaining_days !== null && rec.remaining_days <= 45
-                          ? 'text-light-on-warning-container dark:text-dark-on-warning-container font-semibold'
-                          : ''
-                      }`}
+                {loading && records.length === 0 ? (
+                  <TableSkeletonRows columns={11} rows={5} />
+                ) : (
+                  records.map((rec) => (
+                    <tr
+                      key={rec.id}
+                      onClick={() => setSelected(rec)}
+                      className="cursor-pointer group hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
                     >
-                      {rec.remaining_days !== null ? `${rec.remaining_days}d` : '—'}
-                    </td>
-                    <td className="px-gutter-md py-2.5">
-                      <StatusBadge label={rec.verification_status_display} />
-                    </td>
-                    <td className="px-gutter-md py-2.5">{rec.admin_status_display}</td>
-                    <td
-                      className="px-gutter-md py-2.5 text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Link
-                        to={`/ocr-verification?fdr=${rec.id}`}
-                        className="text-light-secondary dark:text-dark-secondary hover:underline font-medium"
+                      <td className="px-gutter-md py-2.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {rec.fdr_code}
+                      </td>
+                      <td className="px-gutter-md py-2.5 font-mono text-mono-sm text-light-primary dark:text-dark-primary">
+                        {rec.fdr_number}
+                      </td>
+                      <td className="px-gutter-md py-2.5">{rec.institution_short}</td>
+                      <td className="px-gutter-md py-2.5">{rec.bank_name}</td>
+                      <td className="px-gutter-md py-2.5 font-mono tabular-nums font-medium">
+                        {rec.amount_formatted}
+                      </td>
+                      <td className="px-gutter-md py-2.5 font-mono tabular-nums">{rec.issue_date_display}</td>
+                      <td className="px-gutter-md py-2.5 font-mono tabular-nums">{rec.maturity_date_display}</td>
+                      <td
+                        className={`px-gutter-md py-2.5 font-mono tabular-nums ${
+                          rec.remaining_days !== null && rec.remaining_days < 0
+                            ? 'text-error font-semibold'
+                            : rec.remaining_days !== null && rec.remaining_days <= 45
+                            ? 'text-light-on-warning-container dark:text-dark-on-warning-container font-semibold'
+                            : ''
+                        }`}
                       >
-                        Verify
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-                {records.length === 0 && (
+                        {rec.remaining_days !== null ? `${rec.remaining_days}d` : '—'}
+                      </td>
+                      <td className="px-gutter-md py-2.5">
+                        <StatusBadge label={rec.verification_status_display} />
+                      </td>
+                      <td className="px-gutter-md py-2.5">{rec.admin_status_display}</td>
+                      <td
+                        className="px-gutter-md py-2.5 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Link
+                          to={`/ocr-verification?fdr=${rec.id}`}
+                          className="text-light-secondary dark:text-dark-secondary hover:underline font-medium"
+                        >
+                          Verify
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                )}
+                {!loading && records.length === 0 && (
                   <tr>
                     <td
                       colSpan={11}

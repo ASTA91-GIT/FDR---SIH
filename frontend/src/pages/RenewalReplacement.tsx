@@ -22,14 +22,19 @@ export const RenewalReplacement: React.FC = () => {
   const isOfficer = user?.role === 'OFFICER' || user?.role === 'ADMIN';
 
   const loadData = async () => {
-    const [renRes, fdrRes] = await Promise.all([
-      apiRequest<{ results: RenewalRecord[] }>('/renewals/'),
-      apiRequest<{ results: FDRRecord[] }>('/fdrs/'),
-    ]);
-    setItems(renRes.results);
-    setFdrs(fdrRes.results);
-    if (!prevFdrId && fdrRes.results.length > 0) {
-      setPrevFdrId(String(fdrRes.results[0].id));
+    setErr('');
+    try {
+      const [renRes, fdrRes] = await Promise.all([
+        apiRequest<{ results: RenewalRecord[] }>('/renewals/'),
+        apiRequest<{ results: FDRRecord[] }>('/fdrs/'),
+      ]);
+      setItems(renRes.results);
+      setFdrs(fdrRes.results);
+      if (!prevFdrId && fdrRes.results.length > 0) {
+        setPrevFdrId(String(fdrRes.results[0].id));
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Unable to load renewal records.');
     }
   };
 
@@ -129,7 +134,7 @@ export const RenewalReplacement: React.FC = () => {
                   {activeRenewal.previous_fdr_number}
                 </p>
                 <p className="text-body-sm mt-1">
-                  {activeRenewal.previous_bank} · {activeRenewal.previous_amount} · Maturity:{' '}
+                  {activeRenewal.previous_bank} | {activeRenewal.previous_amount} | Maturity:{' '}
                   {activeRenewal.previous_maturity}
                 </p>
               </div>
@@ -144,14 +149,14 @@ export const RenewalReplacement: React.FC = () => {
                   {activeRenewal.new_fdr_number}
                 </p>
                 <p className="text-body-sm mt-1">
-                  {activeRenewal.new_bank} · {activeRenewal.new_amount} · Maturity:{' '}
+                  {activeRenewal.new_bank} | {activeRenewal.new_amount} | Maturity:{' '}
                   {activeRenewal.new_maturity}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-gutter-md mt-gutter-lg pt-gutter-md border-t border-light-outline dark:border-dark-outline text-body-sm">
               <span>
-                Supporting Docs: <strong>{activeRenewal.supporting_docs_summary}</strong> · Verification:{' '}
+                Supporting Docs: <strong>{activeRenewal.supporting_docs_summary}</strong> | Verification:{' '}
                 <span className="text-success font-medium">{activeRenewal.verification_label}</span>
               </span>
               {isOfficer && activeRenewal.status !== 'APPROVED' && (

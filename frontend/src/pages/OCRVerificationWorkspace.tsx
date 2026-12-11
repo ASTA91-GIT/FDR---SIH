@@ -281,7 +281,7 @@ export const OCRVerificationWorkspace: React.FC = () => {
                         }`}
                       >
                         <span className="text-label-sm text-light-on-warning-container dark:text-dark-on-warning-container font-semibold block">
-                          MATURITY DATE {maturityField?.has_conflict ? '(ROI-08 · CONFLICT)' : ''}
+                          MATURITY DATE {maturityField?.has_conflict ? '(ROI-08 CONFLICT)' : ''}
                         </span>
                         <span className="font-mono font-semibold">{fdr?.maturity_date_display}</span>
                       </div>
@@ -407,8 +407,10 @@ export const OCRVerificationWorkspace: React.FC = () => {
             <div className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md overflow-hidden">
               <div className="px-gutter-lg py-gutter-md border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
                 <h2 className="font-title text-title-md">Extracted Fields ({fields.length})</h2>
-                <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {agreedCount} Agreed · {conflictFields.length} Requires Review
+                <span className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center gap-2">
+                  <span>{agreedCount} Agreed</span>
+                  <span>/</span>
+                  <span>{conflictFields.length} Requires Review</span>
                 </span>
               </div>
               <div className="divide-y divide-light-outline dark:divide-dark-outline text-body-sm">

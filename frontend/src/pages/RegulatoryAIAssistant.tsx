@@ -108,7 +108,7 @@ export const RegulatoryAIAssistant: React.FC = () => {
     <AppShell
       sectionLabel="Intelligence"
       pageLabel="FDR360 Regulatory Assistant"
-      headerBadge="LOCAL OLLAMA · RAG"
+      headerBadge="LOCAL OLLAMA / RAG"
       sidebarFooterTop="Ollama Local RAG"
       sidebarFooterBottom="Connected / Indexed"
       showSearch={false}
@@ -176,7 +176,7 @@ export const RegulatoryAIAssistant: React.FC = () => {
                           onClick={() => setActiveClause(c)}
                           className="px-2 py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm hover:underline"
                         >
-                          Source: {c.doc_filename} · {c.clause_ref} · {c.page_ref}
+                          Source: {c.doc_filename} | {c.clause_ref} | {c.page_ref}
                         </button>
                       ))}
                     </div>
@@ -240,7 +240,7 @@ export const RegulatoryAIAssistant: React.FC = () => {
               >
                 <p className="font-medium">{cl.doc_title}</p>
                 <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Version: {cl.version} · {cl.clause_ref} · {cl.page_ref}
+                  Version: {cl.version} | {cl.clause_ref} | {cl.page_ref}
                 </p>
                 <button
                   type="button"
@@ -264,7 +264,7 @@ export const RegulatoryAIAssistant: React.FC = () => {
           activeClause && (
             <div className="flex flex-col gap-2">
               <p className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
-                {activeClause.doc_filename} · v{activeClause.version} · {activeClause.page_ref}
+                {activeClause.doc_filename} | v{activeClause.version} | {activeClause.page_ref}
               </p>
               <p className="text-body-md text-light-on-surface dark:text-dark-on-surface">
                 {activeClause.content}
