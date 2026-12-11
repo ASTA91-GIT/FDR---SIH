@@ -29,7 +29,7 @@ FDR360 implements restrained, functional UI motion defined in `frontend/tailwind
 
 | Interaction | Implementation | Timing & Accessibility |
 | :--- | :--- | :--- |
-| **Hero Cursor-Reveal Spotlight** | `.hero-reveal-layer` tracks pointer `--mx` / `--my` coordinates in `LandingPage.tsx` with a `220px` radial mask over the OCR schematic grid | `opacity 200ms ease-out`; auto-disabled on touch devices (`hover: none`, `pointer: coarse`) and `prefers-reduced-motion: reduce` |
+| **3D Hero Cursor-Reveal Spotlight** | `.hero-reveal-layer`, `.hero-3d-schematic`, `.hero-3d-card`, and `.hero-3d-depth` track pointer `--mx`/`--my` and normalized `--rx`/`--ry`/`--tx`/`--ty` in `LandingPage.tsx` (`perspective(1100px)` tilt, `translateZ(18px)` depth layers, and a `240px` radial mask) | `200ms–220ms cubic-bezier(0.2, 0, 0, 1)`; auto-disabled on touch devices (`hover: none`, `pointer: coarse`) and `prefers-reduced-motion: reduce` |
 | **Motion Design Tokens** | `duration-state-change` (`120ms`, `ease-out`), `duration-surface-enter` (`200ms`, `cubic-bezier(0.2, 0, 0, 1)`), `duration-surface-exit` (`150ms`, `cubic-bezier(0.3, 0, 1, 1)`) | Consistent across buttons, filters, and drawers |
 | **Collapsible Sidebar & Mobile Drawer** | Smooth width transition (`w-60` ↔ `w-16`) in `AppShell.tsx` with responsive slide-over drawer below `lg` | `transition-all duration-surface-enter` |
 | **Dashboard Metric Bars** | Smooth bar width & height fills in `InstitutionDashboard.tsx` for Status Distribution, Maturity Timeline, and Deposit Over Time | `transition-all duration-300` |

@@ -23,7 +23,17 @@ import { useTheme } from '../context/ThemeContext';
 export const LandingPage: React.FC = () => {
   const { isDark, toggleTheme } = useTheme();
   const heroRef = useRef<HTMLElement>(null);
-  const [spotlight, setSpotlight] = useState({ x: '50%', y: '50%', opacity: 0 });
+  const [spotlight, setSpotlight] = useState({
+    x: '50%',
+    y: '50%',
+    cardX: '50%',
+    cardY: '50%',
+    rx: '0deg',
+    ry: '0deg',
+    tx: '0px',
+    ty: '0px',
+    opacity: 0,
+  });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (
@@ -35,15 +45,33 @@ export const LandingPage: React.FC = () => {
     }
     const rect = heroRef.current?.getBoundingClientRect();
     if (!rect) return;
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    const nx = (relX / rect.width - 0.5) * 2;
+    const ny = (relY / rect.height - 0.5) * 2;
+
     setSpotlight({
-      x: `${e.clientX - rect.left}px`,
-      y: `${e.clientY - rect.top}px`,
+      x: `${relX}px`,
+      y: `${relY}px`,
+      cardX: `${Math.min(Math.max((relX / rect.width) * 100, 0), 100)}%`,
+      cardY: `${Math.min(Math.max((relY / rect.height) * 100, 0), 100)}%`,
+      rx: `${(-ny * 5.5).toFixed(2)}deg`,
+      ry: `${(nx * 6.5).toFixed(2)}deg`,
+      tx: `${(-nx * 14).toFixed(1)}px`,
+      ty: `${(-ny * 10).toFixed(1)}px`,
       opacity: 1,
     });
   };
 
   const handleMouseLeave = () => {
-    setSpotlight((prev) => ({ ...prev, opacity: 0 }));
+    setSpotlight((prev) => ({
+      ...prev,
+      rx: '0deg',
+      ry: '0deg',
+      tx: '0px',
+      ty: '0px',
+      opacity: 0,
+    }));
   };
 
   return (
@@ -106,19 +134,25 @@ export const LandingPage: React.FC = () => {
           ref={heroRef}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          className="relative overflow-hidden border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container"
+          style={
+            {
+              '--mx': spotlight.x,
+              '--my': spotlight.y,
+              '--card-mx': spotlight.cardX,
+              '--card-my': spotlight.cardY,
+              '--rx': spotlight.rx,
+              '--ry': spotlight.ry,
+              '--tx': spotlight.tx,
+              '--ty': spotlight.ty,
+              '--spotlight-opacity': spotlight.opacity,
+            } as React.CSSProperties
+          }
+          className="hero-3d-stage relative overflow-hidden border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container"
         >
-          {/* Subtle Cursor-Reveal Secondary Layer: FDR Document & Verification Schematic */}
+          {/* Subtle 3D Cursor-Reveal Secondary Layer: FDR Document & Verification Schematic */}
           <div
             className="hero-reveal-layer pointer-events-none absolute inset-0 z-0"
             aria-hidden="true"
-            style={
-              {
-                '--mx': spotlight.x,
-                '--my': spotlight.y,
-                '--spotlight-opacity': spotlight.opacity,
-              } as React.CSSProperties
-            }
           >
             <div
               className="w-full h-full opacity-90"
@@ -128,14 +162,14 @@ export const LandingPage: React.FC = () => {
                 backgroundSize: '24px 24px',
               }}
             />
-            <div className="hidden lg:block absolute right-12 top-10 w-[520px] h-[380px] border border-light-secondary/30 dark:border-dark-secondary/30 rounded-md p-6 bg-light-primary-container/20 dark:bg-dark-primary-container/20">
+            <div className="hero-3d-schematic hidden lg:block absolute right-12 top-10 w-[520px] h-[380px] border border-light-secondary/30 dark:border-dark-secondary/30 rounded-md p-6 bg-light-primary-container/20 dark:bg-dark-primary-container/20">
               <div className="flex items-center justify-between border-b border-light-secondary/20 pb-3 mb-4">
                 <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
                   FDR-SCHEMATIC // OCR-REGION-MAP
                 </span>
                 <span className="font-mono text-mono-sm text-warm-yellow">3-ENGINE-CONSENSUS</span>
               </div>
-              <div className="grid grid-cols-2 gap-4 font-mono text-mono-sm text-light-primary/70 dark:text-dark-primary/70">
+              <div className="hero-3d-depth grid grid-cols-2 gap-4 font-mono text-mono-sm text-light-primary/70 dark:text-dark-primary/70">
                 <div className="border border-dashed border-light-secondary/40 p-2 rounded">
                   ROI_01: SBI/FDR/2026/084921
                 </div>
@@ -190,10 +224,11 @@ export const LandingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Abstract FDR Management Workflow Visual */}
+            {/* Abstract FDR Management Workflow Visual with 3D Depth */}
             <div className="lg:col-span-6">
-              <div className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
-                <div className="flex items-center justify-between border-b border-light-outline dark:border-dark-outline pb-gutter-md">
+              <div className="hero-3d-card relative overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+                <div className="hero-3d-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
+                <div className="relative z-10 flex items-center justify-between border-b border-light-outline dark:border-dark-outline pb-gutter-md">
                   <div className="flex items-center gap-gutter-sm">
                     <FileCheck2 className="w-4 h-4 text-light-primary dark:text-dark-primary" aria-hidden="true" />
                     <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
@@ -205,7 +240,7 @@ export const LandingPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div className="hero-3d-depth relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                   <div className="p-gutter-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-gutter-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
