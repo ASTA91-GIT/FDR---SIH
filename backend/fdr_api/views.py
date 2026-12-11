@@ -499,7 +499,7 @@ def fdr_ocr_action(request, pk):
             extracted_value=extracted_value,
             conflicting_value=conflicting_value,
             severity=severity,
-            assigned_officer=request.user.get_full_name() or 'Dr. R. Kulkarni',
+            assigned_officer=request.user.get_full_name() or request.user.title or 'Scrutiny Officer',
             status='OPEN',
             resolution_notes=notes,
             history=[f"{timezone.now().strftime('%d/%m/%Y %H:%M')} — Flagged in OCR Workspace by {request.user.get_full_name() or request.user.username}"],

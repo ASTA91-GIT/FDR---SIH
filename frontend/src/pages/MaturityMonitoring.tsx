@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiRequest } from '../api';
 import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
-import { FDRRecord } from '../types';
+import { FDRRecord, Institution } from '../types';
 
 interface CalendarEvent {
   date: string;
@@ -35,6 +35,7 @@ const MONTH_NAMES = [
 
 export const MaturityMonitoring: React.FC = () => {
   const [data, setData] = useState<MaturityResponse | null>(null);
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [institution, setInstitution] = useState('All Institutions');
   const [bucket, setBucket] = useState('');
   const [calYear, setCalYear] = useState(2026);
@@ -48,6 +49,12 @@ export const MaturityMonitoring: React.FC = () => {
     const res = await apiRequest<MaturityResponse>(`/maturity/summary/?${params.toString()}`);
     setData(res);
   };
+
+  useEffect(() => {
+    apiRequest<{ institutions: Institution[] }>('/admin/overview/')
+      .then((res) => setInstitutions(res.institutions || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -219,9 +226,11 @@ export const MaturityMonitoring: React.FC = () => {
                 className="px-gutter-md py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container-low text-body-sm"
               >
                 <option>All Institutions</option>
-                <option>NIET Pune</option>
-                <option>Vidya Sagar Polytechnic</option>
-                <option>Deccan Institute of Management</option>
+                {institutions.map((inst) => (
+                  <option key={inst.id} value={inst.short_name}>
+                    {inst.short_name}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="overflow-x-auto">

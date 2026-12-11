@@ -5,7 +5,7 @@ import { User } from '../types';
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  login: (identifier: string, password: string) => Promise<User>;
+  login: (identifier: string, password: string, remember?: boolean) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -46,12 +46,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, []);
 
-  const login = async (identifier: string, password: string) => {
+  const login = async (identifier: string, password: string, remember = true) => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/login/', {
       method: 'POST',
       body: JSON.stringify({ identifier, password }),
     });
-    setAuthToken(res.token);
+    setAuthToken(res.token, remember);
     setUser(res.user);
     return res.user;
   };

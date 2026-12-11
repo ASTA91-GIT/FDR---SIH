@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,61 +18,44 @@ import {
   Sun,
   UserCheck,
 } from 'lucide-react';
+import { Hero3DReveal } from '../components/Hero3DReveal';
 import { useTheme } from '../context/ThemeContext';
 
 export const LandingPage: React.FC = () => {
   const { isDark, toggleTheme } = useTheme();
   const heroRef = useRef<HTMLElement>(null);
-  const [spotlight, setSpotlight] = useState({
-    x: '50%',
-    y: '50%',
-    cardX: '50%',
-    cardY: '50%',
-    rx: '0deg',
-    ry: '0deg',
-    tx: '0px',
-    ty: '0px',
-    opacity: 0,
-  });
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    if (
-      typeof window !== 'undefined' &&
-      (!window.matchMedia('(hover: hover) and (pointer: fine)').matches ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    ) {
-      return;
-    }
-    const rect = heroRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const relX = e.clientX - rect.left;
-    const relY = e.clientY - rect.top;
-    const nx = (relX / rect.width - 0.5) * 2;
-    const ny = (relY / rect.height - 0.5) * 2;
+  useEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl) return;
 
-    setSpotlight({
-      x: `${relX}px`,
-      y: `${relY}px`,
-      cardX: `${Math.min(Math.max((relX / rect.width) * 100, 0), 100)}%`,
-      cardY: `${Math.min(Math.max((relY / rect.height) * 100, 0), 100)}%`,
-      rx: `${(-ny * 5.5).toFixed(2)}deg`,
-      ry: `${(nx * 6.5).toFixed(2)}deg`,
-      tx: `${(-nx * 14).toFixed(1)}px`,
-      ty: `${(-ny * 10).toFixed(1)}px`,
-      opacity: 1,
-    });
-  };
+    const handleWindowMove = (e: MouseEvent) => {
+      const rect = heroEl.getBoundingClientRect();
+      const inside =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+      if (!inside) {
+        heroEl.style.setProperty('--rx', '0deg');
+        heroEl.style.setProperty('--ry', '0deg');
+        heroEl.style.setProperty('--spotlight-opacity', '0');
+        return;
+      }
+      const relX = e.clientX - rect.left;
+      const relY = e.clientY - rect.top;
+      const nx = (relX / rect.width - 0.5) * 2;
+      const ny = (relY / rect.height - 0.5) * 2;
+      heroEl.style.setProperty('--card-mx', `${((relX / rect.width) * 100).toFixed(1)}%`);
+      heroEl.style.setProperty('--card-my', `${((relY / rect.height) * 100).toFixed(1)}%`);
+      heroEl.style.setProperty('--rx', `${(-ny * 5.5).toFixed(2)}deg`);
+      heroEl.style.setProperty('--ry', `${(nx * 6.5).toFixed(2)}deg`);
+      heroEl.style.setProperty('--spotlight-opacity', '1');
+    };
 
-  const handleMouseLeave = () => {
-    setSpotlight((prev) => ({
-      ...prev,
-      rx: '0deg',
-      ry: '0deg',
-      tx: '0px',
-      ty: '0px',
-      opacity: 0,
-    }));
-  };
+    window.addEventListener('mousemove', handleWindowMove, { passive: true });
+    return () => window.removeEventListener('mousemove', handleWindowMove);
+  }, []);
 
   return (
     <div className="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body min-h-screen flex flex-col">
@@ -132,62 +115,13 @@ export const LandingPage: React.FC = () => {
       <main className="flex-1">
         <section
           ref={heroRef}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-          style={
-            {
-              '--mx': spotlight.x,
-              '--my': spotlight.y,
-              '--card-mx': spotlight.cardX,
-              '--card-my': spotlight.cardY,
-              '--rx': spotlight.rx,
-              '--ry': spotlight.ry,
-              '--tx': spotlight.tx,
-              '--ty': spotlight.ty,
-              '--spotlight-opacity': spotlight.opacity,
-            } as React.CSSProperties
-          }
-          className="hero-3d-stage relative overflow-hidden border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container"
+          className="relative overflow-hidden border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container"
         >
-          {/* Subtle 3D Cursor-Reveal Secondary Layer: FDR Document & Verification Schematic */}
-          <div
-            className="hero-reveal-layer pointer-events-none absolute inset-0 z-0"
-            aria-hidden="true"
-          >
-            <div
-              className="w-full h-full opacity-90"
-              style={{
-                backgroundImage:
-                  'radial-gradient(circle at 1px 1px, rgba(140, 13, 206, 0.14) 1px, transparent 0)',
-                backgroundSize: '24px 24px',
-              }}
-            />
-            <div className="hero-3d-schematic hidden lg:block absolute right-12 top-10 w-[520px] h-[380px] border border-light-secondary/30 dark:border-dark-secondary/30 rounded-md p-6 bg-light-primary-container/20 dark:bg-dark-primary-container/20">
-              <div className="flex items-center justify-between border-b border-light-secondary/20 pb-3 mb-4">
-                <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
-                  FDR-SCHEMATIC // OCR-REGION-MAP
-                </span>
-                <span className="font-mono text-mono-sm text-warm-yellow">3-ENGINE-CONSENSUS</span>
-              </div>
-              <div className="hero-3d-depth grid grid-cols-2 gap-4 font-mono text-mono-sm text-light-primary/70 dark:text-dark-primary/70">
-                <div className="border border-dashed border-light-secondary/40 p-2 rounded">
-                  ROI_01: SBI/FDR/2026/084921
-                </div>
-                <div className="border border-dashed border-warm-yellow/50 p-2 rounded">
-                  ROI_02: INR 35,00,000.00
-                </div>
-                <div className="border border-dashed border-light-secondary/40 p-2 rounded">
-                  ROI_03: MATURITY 12/08/2028
-                </div>
-                <div className="border border-dashed border-success/50 p-2 rounded">
-                  ROI_04: AICTE-ID 1-4829104821
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* Lando Norris Style Liquid Mask 3D Cursor-Reveal Layer */}
+          <Hero3DReveal isDark={isDark} heroRef={heroRef} />
 
-          <div className="relative z-10 max-w-7xl mx-auto px-gutter-xl py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
-            <div className="lg:col-span-6 flex flex-col gap-gutter-lg">
+          <div className="relative max-w-7xl mx-auto px-gutter-xl py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+            <div className="relative z-20 lg:col-span-6 flex flex-col gap-gutter-lg">
               <div className="inline-flex items-center gap-gutter-sm self-start px-gutter-md py-gutter-xs rounded border border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary">
                 <Landmark className="w-3.5 h-3.5 text-warm-yellow" aria-hidden="true" />
                 <span className="font-label text-label-sm uppercase tracking-wider">
@@ -225,7 +159,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Abstract FDR Management Workflow Visual with 3D Depth */}
-            <div className="lg:col-span-6">
+            <div className="relative z-10 lg:col-span-6">
               <div className="hero-3d-card relative overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
                 <div className="hero-3d-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
                 <div className="relative z-10 flex items-center justify-between border-b border-light-outline dark:border-dark-outline pb-gutter-md">

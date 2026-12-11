@@ -429,14 +429,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="flex items-center gap-gutter-sm text-left"
               >
                 <div className="w-8 h-8 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-md">
-                  {user?.initials || 'RK'}
+                  {user?.initials || 'SO'}
                 </div>
                 <div className="hidden sm:block leading-tight">
                   <p className="text-label-md text-light-on-surface dark:text-dark-on-surface">
-                    {user?.full_name || 'Dr. R. Kulkarni'}
+                    {user?.title || 'Scrutiny Officer'}
                   </p>
                   <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {user?.title || 'Scrutiny Officer'}
+                    {user?.institution_short || user?.region || 'AICTE Western Region'}
                   </p>
                 </div>
               </button>

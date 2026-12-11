@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { apiRequest, downloadFile } from '../api';
 import { AppShell } from '../components/AppShell';
-import { FDRRecord } from '../types';
+import { FDRRecord, Institution } from '../types';
 
 interface ReportModule {
   key: string;
@@ -20,8 +20,15 @@ interface ReportsResponse {
 export const ReportsAnalytics: React.FC = () => {
   const [startDate, setStartDate] = useState('2021-01-01');
   const [endDate, setEndDate] = useState('2026-12-31');
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [institution, setInstitution] = useState('All Institutions');
   const [data, setData] = useState<ReportsResponse | null>(null);
+
+  useEffect(() => {
+    apiRequest<{ institutions: Institution[] }>('/admin/overview/')
+      .then((res) => setInstitutions(res.institutions || []))
+      .catch(() => {});
+  }, []);
 
   const loadReports = async () => {
     const params = new URLSearchParams();
@@ -97,9 +104,11 @@ export const ReportsAnalytics: React.FC = () => {
             className="px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container-low text-body-sm"
           >
             <option>All Institutions</option>
-            <option>NIET Pune</option>
-            <option>Vidya Sagar Polytechnic</option>
-            <option>Deccan Institute of Management</option>
+            {institutions.map((inst) => (
+              <option key={inst.id} value={inst.short_name}>
+                {inst.short_name}
+              </option>
+            ))}
           </select>
         </section>
 

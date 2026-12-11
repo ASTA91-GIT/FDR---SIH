@@ -82,7 +82,7 @@ export const Administration: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({ role }),
       });
-      setFeedback(`Updated role for ${target.full_name} to ${role}.`);
+      setFeedback(`Updated role for ${target.title} (${target.email}) to ${role}.`);
       await loadOverview();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Role update failed.');
@@ -298,7 +298,7 @@ export const Administration: React.FC = () => {
               <tbody className="divide-y divide-light-outline dark:divide-dark-outline">
                 {(data?.users || []).map((u) => (
                   <tr key={u.id}>
-                    <td className="px-gutter-md py-2.5 font-medium">{u.full_name}</td>
+                    <td className="px-gutter-md py-2.5 font-medium">{u.title}</td>
                     <td className="px-gutter-md py-2.5 font-mono text-mono-sm">{u.email}</td>
                     <td className="px-gutter-md py-2.5">{u.institution_short || u.region}</td>
                     <td className="px-gutter-md py-2.5">

@@ -35,7 +35,7 @@ class User(AbstractUser):
     institution = models.ForeignKey(
         Institution, null=True, blank=True, on_delete=models.SET_NULL, related_name='users'
     )
-    initials = models.CharField(max_length=8, default='RK')
+    initials = models.CharField(max_length=8, default='SO')
     region = models.CharField(max_length=100, default='AICTE Western Region')
 
     def __str__(self):
@@ -192,7 +192,7 @@ class Discrepancy(models.Model):
     conflicting_value = models.CharField(max_length=255)
     severity = models.CharField(max_length=16, choices=SEVERITY_CHOICES, default='MEDIUM')
     detected_date = models.DateField(default=timezone.localdate)
-    assigned_officer = models.CharField(max_length=120, default='Dr. R. Kulkarni')
+    assigned_officer = models.CharField(max_length=120, default='Scrutiny Officer')
     status = models.CharField(max_length=32, choices=STATUS_CHOICES, default='OPEN')
     resolution_notes = models.TextField(blank=True, default='')
     history = models.JSONField(default=list, blank=True)

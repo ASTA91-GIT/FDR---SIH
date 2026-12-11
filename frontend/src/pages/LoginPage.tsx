@@ -25,7 +25,7 @@ const DEMO_ROLES = [
   },
   {
     label: 'Institution Nodal Officer',
-    email: 'r.kulkarni@niet-pune.edu.in',
+    email: 'institution@niet-pune.edu.in',
     pass: 'FDR360Demo@2026',
   },
   {
@@ -57,7 +57,7 @@ export const LoginPage: React.FC = () => {
     setError('');
     setSubmitting(true);
     try {
-      await login(identifier.trim(), password);
+      await login(identifier.trim(), password, remember);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');

@@ -326,7 +326,7 @@ export const ReleaseRefundRequests: React.FC = () => {
         description={
           <span>
             You are manually authorizing financial release for <strong>{selected?.fdr_number}</strong> (
-            {selected?.amount_formatted}) as {user?.full_name}. This action cannot be performed by AI and will be logged immutably.
+            {selected?.amount_formatted}) as {user?.title || 'Scrutiny Officer'}. This action cannot be performed by AI and will be logged immutably.
           </span>
         }
         onCancel={() => setApproveConfirmOpen(false)}

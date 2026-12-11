@@ -4,11 +4,12 @@ import { Download, Plus, X } from 'lucide-react';
 import { apiRequest, downloadFile } from '../api';
 import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
-import { FDRRecord } from '../types';
+import { FDRRecord, Institution } from '../types';
 
 export const FDRRepository: React.FC = () => {
   const [searchParams] = useSearchParams();
   const [records, setRecords] = useState<FDRRecord[]>([]);
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [selected, setSelected] = useState<FDRRecord | null>(null);
 
   const [q, setQ] = useState(searchParams.get('q') || '');
@@ -40,6 +41,12 @@ export const FDRRepository: React.FC = () => {
       if (match) setSelected(match);
     }
   };
+
+  useEffect(() => {
+    apiRequest<{ institutions: Institution[] }>('/admin/overview/')
+      .then((res) => setInstitutions(res.institutions || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const urlQ = searchParams.get('q');
@@ -103,9 +110,11 @@ export const FDRRepository: React.FC = () => {
             className="px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container-low text-body-sm"
           >
             <option>All Institutions</option>
-            <option>National Institute of Engineering &amp; Technology</option>
-            <option>Vidya Sagar Polytechnic</option>
-            <option>Deccan Institute of Management</option>
+            {institutions.map((inst) => (
+              <option key={inst.id} value={inst.name}>
+                {inst.name}
+              </option>
+            ))}
           </select>
           <select
             value={bank}

@@ -29,7 +29,7 @@ FDR360 implements restrained, functional UI motion defined in `frontend/tailwind
 
 | Interaction | Implementation | Timing & Accessibility |
 | :--- | :--- | :--- |
-| **3D Hero Cursor-Reveal Spotlight** | `.hero-reveal-layer`, `.hero-3d-schematic`, `.hero-3d-card`, and `.hero-3d-depth` track pointer `--mx`/`--my` and normalized `--rx`/`--ry`/`--tx`/`--ty` in `LandingPage.tsx` (`perspective(1100px)` tilt, `translateZ(18px)` depth layers, and a `240px` radial mask) | `200ms–220ms cubic-bezier(0.2, 0, 0, 1)`; auto-disabled on touch devices (`hover: none`, `pointer: coarse`) and `prefers-reduced-motion: reduce` |
+| **3D Hero Cursor-Reveal (Custody Chronometer & Curved Bond)** | `Hero3DReveal.tsx` renders a bespoke 5-layer 3D **Treasury Custody Chronometer & Curved Security Bond Ribbon** (octagonal bolted vault housing, 32-flute extruded mechanical dial with 10-year lock-in arc, curved 3D cylindrical bond ribbon wrapping across the front, raised 12-tooth brass custody seal, and 3 optical OCR scrutiny calipers) inside a spring-lerped multi-blob cursor aperture on HTML5 `<canvas>` | Smooth `requestAnimationFrame` spring-lerp + capture-phase pointer tracking |
 | **Motion Design Tokens** | `duration-state-change` (`120ms`, `ease-out`), `duration-surface-enter` (`200ms`, `cubic-bezier(0.2, 0, 0, 1)`), `duration-surface-exit` (`150ms`, `cubic-bezier(0.3, 0, 1, 1)`) | Consistent across buttons, filters, and drawers |
 | **Collapsible Sidebar & Mobile Drawer** | Smooth width transition (`w-60` ↔ `w-16`) in `AppShell.tsx` with responsive slide-over drawer below `lg` | `transition-all duration-surface-enter` |
 | **Dashboard Metric Bars** | Smooth bar width & height fills in `InstitutionDashboard.tsx` for Status Distribution, Maturity Timeline, and Deposit Over Time | `transition-all duration-300` |
@@ -157,7 +157,7 @@ The `seed_fdr360` command provisions three accounts across the RBAC tiers:
 | Role | Email / Login ID | Password | Capabilities |
 | :--- | :--- | :--- | :--- |
 | **Scrutiny Officer** (`OFFICER`) | `officer@aicte-india.org` | `FDR360Officer@2026` | View all institutions, verify OCR fields, resolve discrepancies, approve/reject scrutiny, renewals, and releases |
-| **Institution Nodal Officer** (`INSTITUTION`) | `r.kulkarni@niet-pune.edu.in` | `FDR360Demo@2026` | Scoped to NIET Pune; submit FDRs, confirm institution fields, submit clarifications, request renewals/releases |
+| **Institution Nodal Officer** (`INSTITUTION`) | `institution@niet-pune.edu.in` | `FDR360Demo@2026` | Scoped to NIET Pune; submit FDRs, confirm institution fields, submit clarifications, request renewals/releases |
 | **Platform Administrator** (`ADMIN`) | `admin@aicte-india.org` | `FDR360Admin@2026` | Full access including institution registration, user role assignments, and regulatory rule settings |
 
 ---

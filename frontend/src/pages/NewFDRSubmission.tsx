@@ -19,7 +19,7 @@ export const NewFDRSubmission: React.FC = () => {
     'Plot 42, Knowledge Corridor, Shivajinagar, Pune, Maharashtra 411005'
   );
   const [authorizedRep, setAuthorizedRep] = useState(
-    'Dr. Rajeshwar Kulkarni (Principal / Nodal Officer)'
+    'Institutional Nodal Officer (NIET Pune)'
   );
 
   const [fdrNumber, setFdrNumber] = useState('');

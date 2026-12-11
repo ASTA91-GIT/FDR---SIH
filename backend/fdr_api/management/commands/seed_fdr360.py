@@ -44,7 +44,7 @@ class Command(BaseCommand):
                 'short_name': 'NIET Pune',
                 'address': 'Plot 42, Knowledge Corridor, Shivajinagar, Pune, Maharashtra 411005',
                 'region': 'AICTE Western Region',
-                'authorized_rep': 'Dr. Rajeshwar Kulkarni (Principal / Nodal Officer)',
+                'authorized_rep': 'Institutional Nodal Officer (NIET Pune)',
             },
         )
         vidya, _ = Institution.objects.get_or_create(
@@ -54,7 +54,7 @@ class Command(BaseCommand):
                 'short_name': 'Vidya Sagar Poly',
                 'address': 'Sector 18, Pimpri-Chinchwad, Pune, Maharashtra 411019',
                 'region': 'AICTE Western Region',
-                'authorized_rep': 'Prof. S. Deshmukh',
+                'authorized_rep': 'Institutional Nodal Officer (Vidya Sagar Poly)',
             },
         )
         deccan, _ = Institution.objects.get_or_create(
@@ -64,21 +64,21 @@ class Command(BaseCommand):
                 'short_name': 'Deccan Inst. of Mgmt',
                 'address': '114 Karve Road, Erandwane, Pune, Maharashtra 411004',
                 'region': 'AICTE Western Region',
-                'authorized_rep': 'Dr. A. Patwardhan',
+                'authorized_rep': 'Institutional Nodal Officer (Deccan Inst.)',
             },
         )
 
-        # Users representing the 3 RBAC roles
+        # Users representing the 3 RBAC roles (role-based display identities, no personal names)
         inst_user, created = User.objects.get_or_create(
-            username='r.kulkarni@niet-pune.edu.in',
+            username='institution@niet-pune.edu.in',
             defaults={
-                'email': 'r.kulkarni@niet-pune.edu.in',
-                'first_name': 'Dr. R.',
-                'last_name': 'Kulkarni',
+                'email': 'institution@niet-pune.edu.in',
+                'first_name': 'Institutional Nodal',
+                'last_name': 'Officer',
                 'role': User.ROLE_INSTITUTION,
                 'title': 'Institutional Nodal Officer',
                 'institution': niet,
-                'initials': 'RK',
+                'initials': 'NO',
                 'region': 'AICTE Western Region',
             },
         )
@@ -90,11 +90,11 @@ class Command(BaseCommand):
             username='officer@aicte-india.org',
             defaults={
                 'email': 'officer@aicte-india.org',
-                'first_name': 'Dr. R.',
-                'last_name': 'Kulkarni',
+                'first_name': 'Regional Scrutiny',
+                'last_name': 'Officer',
                 'role': User.ROLE_OFFICER,
                 'title': 'Scrutiny Officer',
-                'initials': 'RK',
+                'initials': 'SO',
                 'region': 'AICTE Western Region',
             },
         )
@@ -106,11 +106,11 @@ class Command(BaseCommand):
             username='admin@aicte-india.org',
             defaults={
                 'email': 'admin@aicte-india.org',
-                'first_name': 'S.',
-                'last_name': 'Deshmukh',
+                'first_name': 'Platform',
+                'last_name': 'Administrator',
                 'role': User.ROLE_ADMIN,
                 'title': 'Platform Administrator',
-                'initials': 'SD',
+                'initials': 'PA',
                 'region': 'AICTE Headquarters',
                 'is_staff': True,
                 'is_superuser': True,
@@ -422,12 +422,12 @@ class Command(BaseCommand):
             conflicting_value='₹20,00,000',
             severity='CRITICAL',
             detected_date=date(2026, 12, 8),
-            assigned_officer='Dr. R. Kulkarni',
+            assigned_officer='Scrutiny Officer',
             status='PENDING_INSTITUTION',
             resolution_notes='Requested institution to upload attested bank confirmation letter clarifying ₹5L variance.',
             history=[
                 '08/12/2026 14:22 — Flagged by Rule Engine (Amount Variance)',
-                '09/12/2026 10:05 — Assigned to Dr. R. Kulkarni',
+                '09/12/2026 10:05 — Assigned to Regional Scrutiny Officer',
             ],
             is_demo=True,
         )
@@ -439,7 +439,7 @@ class Command(BaseCommand):
             conflicting_value='12/06/2028',
             severity='MEDIUM',
             detected_date=date(2026, 12, 10),
-            assigned_officer='Dr. R. Kulkarni',
+            assigned_officer='Scrutiny Officer',
             status='OPEN',
             resolution_notes='PaddleOCR and EasyOCR extracted 12/08/2028; Tesseract read 12/06/2028. Pending visual check.',
             history=['10/12/2026 11:15 — Flagged by 3-Engine OCR Consensus Check'],
@@ -453,7 +453,7 @@ class Command(BaseCommand):
             conflicting_value='Required',
             severity='CRITICAL',
             detected_date=date(2026, 12, 5),
-            assigned_officer='S. Deshmukh',
+            assigned_officer='Compliance Desk',
             status='CLARIFICATION_SENT',
             resolution_notes='Awaiting bank confirmation letter on HDFC branch letterhead.',
             history=['05/12/2026 09:40 — Clarification notice dispatched to Vidya Sagar Polytechnic'],
@@ -497,7 +497,7 @@ class Command(BaseCommand):
             officer_remarks='Awaiting final Regional Officer counter-signature prior to release.',
             history=[
                 '07/12/2026: Formal release request submitted by Deccan Institute of Management.',
-                '08/12/2026: Document review completed by S. Deshmukh (Compliance Analyst).',
+                '08/12/2026: Document review completed by Compliance Desk.',
             ],
             status='IN_PROGRESS',
             submitted_date=date(2026, 12, 7),
@@ -564,7 +564,7 @@ class Command(BaseCommand):
         # Audit Logs
         AuditLog.objects.create(
             timestamp=timezone.now() - timedelta(hours=2),
-            user_name='Dr. R. Kulkarni',
+            user_name='Regional Scrutiny Officer',
             user_role='Scrutiny Officer',
             institution_name='NIET Pune',
             action='Flagged OCR Discrepancy',
@@ -576,7 +576,7 @@ class Command(BaseCommand):
         )
         AuditLog.objects.create(
             timestamp=timezone.now() - timedelta(hours=6),
-            user_name='S. Deshmukh',
+            user_name='Compliance Desk',
             user_role='Compliance Analyst',
             institution_name='Deccan Inst.',
             action='Cleared Doc Review',

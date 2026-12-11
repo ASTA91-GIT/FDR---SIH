@@ -302,7 +302,7 @@ export const OfficerScrutinyWorkspace: React.FC = () => {
         confirmLabel="Confirm Approval"
         description={
           <span>
-            You are signing off as Authorized Officer ({user?.full_name || 'Dr. R. Kulkarni'}) on{' '}
+            You are signing off as Authorized Officer ({user?.title || 'Scrutiny Officer'}) on{' '}
             <strong>{selected?.fdr_number}</strong>. This action is logged immutably.
           </span>
         }

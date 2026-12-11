@@ -172,7 +172,7 @@ export const OCRVerificationWorkspace: React.FC = () => {
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                 </button>
-                {fileUrl && (
+                {fileUrl ? (
                   <a
                     href={fileUrl}
                     download
@@ -181,6 +181,36 @@ export const OCRVerificationWorkspace: React.FC = () => {
                   >
                     <Download className="w-3.5 h-3.5" />
                   </a>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label="Download verification record"
+                    onClick={() => {
+                      if (!fdr) return;
+                      const summary = [
+                        `FDR360 Verification Copy (${fdr.fdr_code})`,
+                        `FDR Number: ${fdr.fdr_number}`,
+                        `Institution: ${fdr.institution_name} (${fdr.institution_aicte_id})`,
+                        `Bank: ${fdr.bank_name} (${fdr.branch})`,
+                        `Amount: ${fdr.amount_formatted}`,
+                        `Issue Date: ${fdr.issue_date_display}`,
+                        `Maturity Date: ${fdr.maturity_date_display}`,
+                        `Verification Status: ${fdr.verification_status_display}`,
+                      ].join('\n');
+                      const blob = new Blob([summary], { type: 'text/plain;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${fdr.fdr_code}_summary.txt`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="p-1.5 rounded border border-light-outline dark:border-dark-outline hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
             </div>

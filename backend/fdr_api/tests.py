@@ -13,7 +13,7 @@ class FDR360ApiTests(TestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.inst_user = User.objects.get(username='r.kulkarni@niet-pune.edu.in')
+        self.inst_user = User.objects.get(username='institution@niet-pune.edu.in')
         self.officer_user = User.objects.get(username='officer@aicte-india.org')
         self.admin_user = User.objects.get(username='admin@aicte-india.org')
 
