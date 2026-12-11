@@ -1,0 +1,30 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('auth/login/', views.login_view, name='api-login'),
+    path('auth/logout/', views.logout_view, name='api-logout'),
+    path('auth/me/', views.me_view, name='api-me'),
+    path('dashboard/summary/', views.dashboard_summary, name='api-dashboard-summary'),
+    path('fdrs/', views.fdr_list_create, name='api-fdr-list-create'),
+    path('fdrs/<int:pk>/', views.fdr_detail, name='api-fdr-detail'),
+    path('fdrs/<int:pk>/ocr-action/', views.fdr_ocr_action, name='api-fdr-ocr-action'),
+    path('discrepancies/', views.discrepancy_list, name='api-discrepancy-list'),
+    path('discrepancies/<int:pk>/action/', views.discrepancy_action, name='api-discrepancy-action'),
+    path('scrutiny/queue/', views.scrutiny_queue, name='api-scrutiny-queue'),
+    path('scrutiny/<int:pk>/decide/', views.scrutiny_decide, name='api-scrutiny-decide'),
+    path('maturity/summary/', views.maturity_summary, name='api-maturity-summary'),
+    path('renewals/', views.renewal_list_create, name='api-renewal-list-create'),
+    path('renewals/<int:pk>/action/', views.renewal_action, name='api-renewal-action'),
+    path('releases/', views.release_list_create, name='api-release-list-create'),
+    path('releases/<int:pk>/action/', views.release_action, name='api-release-action'),
+    path('ai/corpus/', views.ai_corpus, name='api-ai-corpus'),
+    path('ai/query/', views.ai_query, name='api-ai-query'),
+    path('reports/summary/', views.reports_summary, name='api-reports-summary'),
+    path('reports/export/', views.reports_export, name='api-reports-export'),
+    path('audit-logs/', views.audit_log_list, name='api-audit-logs'),
+    path('notifications/', views.notification_list, name='api-notifications'),
+    path('admin/overview/', views.admin_overview, name='api-admin-overview'),
+    path('admin/institutions/', views.admin_create_institution, name='api-admin-create-institution'),
+    path('admin/users/<int:pk>/', views.admin_toggle_user, name='api-admin-toggle-user'),
+]

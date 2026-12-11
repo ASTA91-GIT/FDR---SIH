@@ -1,0 +1,144 @@
+# FDR360 — Fixed Deposit Receipt Management & Regulatory Intelligence Platform
+
+FDR360 is a full-stack regulatory deposit oversight application for managing institutional Fixed Deposit Receipts (FDRs), multi-engine OCR verification, discrepancy resolution, officer scrutiny, maturity & renewal workflows, release clearances, and local RAG-assisted regulatory guidance.
+
+---
+
+## Design System & Visual Identity
+
+The UI is built directly from the Google Stitch design specification (`fdr360_design_system.md` and 15 Stitch reference screens):
+
+- **Brand Color Palette:**
+  - Deep Purple: `#330072` (primary navigation anchors, headings, primary buttons)
+  - Purple: `#8C0DCE` (secondary actions, focus rings, AI indicators)
+  - Warm Orange / Amber: `#EC5F0A` (pending actions, maturity alerts, warnings)
+  - Gold / Coral Accent: `#F3B33E` (secondary highlights, portal branding accents)
+  - Semantic Status: `#27845B` (verified / approved) and `#C43C4E` (discrepancy / error / rejection)
+- **Typography:** `Inter` (UI, headings, dense financial tables) and `Source Code Pro` (FDR numbers, AICTE Permanent IDs, OCR comparisons, `tabular-nums` INR currency amounts).
+- **Themes & Interaction:** Full Light Mode (`#F8F7FA` / `#FFFFFF`) and Dark Mode (`#120E1A` / `#1B1626`) support, collapsible 240px/64px sidebar, mobile navigation drawer, and pointer-following hero spotlight layer (`.hero-reveal-layer`) with reduced-motion and touch-device fallbacks.
+
+---
+
+## Tech Stack
+
+### Frontend (`frontend/`)
+- **React** `^18.3.1` + **TypeScript** `~5.6.2`
+- **Vite** `^5.4.11` (with `/api` and `/media` dev proxy to Django)
+- **React Router** (`react-router-dom` `^6.28.0`)
+- **Tailwind CSS** `^3.4.16` + `@tailwindcss/forms` `^0.5.9`
+- **Lucide React** (`lucide-react` `^0.469.0`)
+
+### Backend (`backend/`)
+- **Python** `3.14.7`
+- **Django** `6.1.4` + **Django REST Framework** `3.18.3` + `django-cors-headers` `4.9.0`
+- **SQLite** (`backend/db.sqlite3`)
+- **Authentication & RBAC:** DRF `TokenAuthentication` with custom `User` roles (`INSTITUTION`, `OFFICER`, `ADMIN`)
+
+### OCR, Document Processing, Exports & Local AI
+- **OCR & Extraction:** `pymupdf` (`fitz`), `pillow`, and `pytesseract` (wired to local Tesseract binary when installed), with runtime availability checks for `easyocr` and `paddleocr`.
+- **Exports:** `reportlab` for formatted PDF regulatory reports and Python `csv` for CSV exports.
+- **Regulatory AI (RAG):** Local **Ollama** HTTP integration (`http://localhost:11434`, configurable in Administration) with automatic indexed SQLite clause retrieval fallback over `RegulatoryClause` records when Ollama is unavailable.
+
+---
+
+## Project Structure
+
+```text
+FDR/
+├── backend/
+│   ├── config/              # Django project settings & root URL routing
+│   ├── fdr_api/             # Models, serializers, permissions, OCR/RAG services, views, tests
+│   │   └── management/commands/seed_fdr360.py
+│   └── manage.py
+├── frontend/
+│   ├── src/
+│   │   ├── components/      # AppShell (sidebar, topbar, notifications), StatusBadge, ConfirmModal
+│   │   ├── context/         # AuthContext, ThemeContext
+│   │   ├── pages/           # All 15 Stitch screens converted to React + TypeScript
+│   │   ├── api.ts           # Fetch & file download client
+│   │   ├── types.ts         # Shared TypeScript interfaces
+│   │   └── App.tsx          # Application router & protected routes
+│   ├── tailwind.config.js   # Stitch color, typography, spacing & motion tokens
+│   └── vite.config.ts
+└── README.md
+```
+
+---
+
+## Implemented Screens & Routes
+
+| Route | Screen | Key Capabilities |
+| :--- | :--- | :--- |
+| `/` | Landing Page | Hero cursor-reveal FDR schematic, capabilities, 3-step workflow, governance controls |
+| `/login` | Sign In | Split auth layout, password visibility toggle, quick demo role selector, forgot-password modal |
+| `/dashboard` | Institution Dashboard | 6 live KPI cards, 3 portfolio charts, searchable/filterable table, CSV export, pagination |
+| `/fdr-repository` | FDR Repository | 8-control dense filter bar, 11-column table, slide-over record detail drawer, CSV export |
+| `/submit-fdr` | Submit New FDR | Multi-section form, multipart certificate/bank-letter upload, automatic OCR extraction |
+| `/ocr-verification` | OCR Verification Workspace | Zoom/rotate/page document viewer, 3-engine OCR comparison, 10 editable fields, flag/re-upload modals |
+| `/discrepancies` | Discrepancy Management | 4 KPIs, type filter, side comparison panel, resolution notes, audit history, resolve/escalate |
+| `/scrutiny` | Officer Scrutiny Workspace | Priority queue, rule-engine findings, AI advisory panel, mandatory notes, officer sign-off modal |
+| `/maturity` | Maturity Monitoring | Clickable 5-bucket summary, interactive monthly calendar, institution-filtered obligations |
+| `/renewals` | Renewal & Replacement | Old-to-new FDR lineage card, replacement submission modal, approval workflow, history table |
+| `/releases` | Release / Refund Requests | AI governance banner, 5-stage workflow stepper, toggleable clearances, manual release sign-off |
+| `/assistant` | Regulatory AI Assistant | Advisory banner, suggested prompts, RAG chat with clause citations, searchable corpus modal |
+| `/reports` | Reports & Analytics | Date/institution filters, 8 live report modules, bank breakdown, CSV & PDF exports |
+| `/audit-logs` | Audit Logs | Searchable/date-filterable immutable ledger, previous-to-new state diffs, CSV export |
+| `/administration` | System Administration | Live Ollama/OCR/system health telemetry, institution registration, RBAC user roles, rule settings |
+
+---
+
+## Local Setup & Running
+
+### 1. Backend (Django)
+
+From the project root (`FDR/`):
+
+```powershell
+# Activate / use the project virtual environment
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py seed_fdr360
+.\.venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000
+```
+
+### 2. Frontend (Vite + React)
+
+In a second terminal from `FDR/frontend/`:
+
+```powershell
+npm install
+# Invoke Vite directly via node (recommended on Windows paths containing '&')
+node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173
+```
+
+Open `http://127.0.0.1:5173/` in your browser.
+
+---
+
+## Demo Accounts & Role Permissions
+
+The `seed_fdr360` command provisions three accounts across the RBAC tiers:
+
+| Role | Email / Login ID | Password | Capabilities |
+| :--- | :--- | :--- | :--- |
+| **Scrutiny Officer** (`OFFICER`) | `officer@aicte-india.org` | `FDR360Officer@2026` | View all institutions, verify OCR fields, resolve discrepancies, approve/reject scrutiny, renewals, and releases |
+| **Institution Nodal Officer** (`INSTITUTION`) | `r.kulkarni@niet-pune.edu.in` | `FDR360Demo@2026` | Scoped to NIET Pune; submit FDRs, confirm institution fields, submit clarifications, request renewals/releases |
+| **Platform Administrator** (`ADMIN`) | `admin@aicte-india.org` | `FDR360Admin@2026` | Full access including institution registration, user role assignments, and regulatory rule settings |
+
+---
+
+## Verification & Tests
+
+Run the Django API & workflow test suite:
+
+```powershell
+.\.venv\Scripts\python.exe backend\manage.py test fdr_api
+```
+
+Run the TypeScript compiler check and Vite production build:
+
+```powershell
+Push-Location frontend
+node node_modules/typescript/bin/tsc -b
+node node_modules/vite/bin/vite.js build
+Pop-Location
+```
