@@ -230,8 +230,8 @@ export const Hero3DReveal: React.FC<Hero3DRevealProps> = ({ isDark, heroRef }) =
     let t2Y = targetY;
     let t3X = targetX;
     let t3Y = targetY;
-    let targetRadius = 155;
-    let currentRadius = targetRadius;
+    let targetRadius = 0;
+    let currentRadius = 0;
     let isInside = false;
 
     const updatePointer = (clientX: number, clientY: number) => {
@@ -242,13 +242,19 @@ export const Hero3DReveal: React.FC<Hero3DRevealProps> = ({ isDark, heroRef }) =
         clientY >= rect.top &&
         clientY <= rect.bottom;
       if (inside) {
-        targetX = clientX - rect.left;
-        targetY = clientY - rect.top;
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+        if (!isInside && currentRadius < 2) {
+          mainX = t1X = t2X = t3X = px;
+          mainY = t1Y = t2Y = t3Y = py;
+        }
+        targetX = px;
+        targetY = py;
         isInside = true;
         targetRadius = 248;
       } else if (isInside) {
         isInside = false;
-        targetRadius = 140;
+        targetRadius = 0;
       }
     };
 
@@ -597,11 +603,6 @@ export const Hero3DReveal: React.FC<Hero3DRevealProps> = ({ isDark, heroRef }) =
     const tick = (now: number) => {
       const elapsed = (now - startTime) / 1000;
 
-      if (!isInside) {
-        targetX = width * 0.72 + Math.cos(elapsed * 0.65) * 34;
-        targetY = height * 0.48 + Math.sin(elapsed * 0.85) * 24;
-      }
-
       mainX += (targetX - mainX) * 0.24;
       mainY += (targetY - mainY) * 0.24;
       t1X += (mainX - t1X) * 0.14;
@@ -610,38 +611,41 @@ export const Hero3DReveal: React.FC<Hero3DRevealProps> = ({ isDark, heroRef }) =
       t2Y += (t1Y - t2Y) * 0.1;
       t3X += (t2X - t3X) * 0.08;
       t3Y += (t2Y - t3Y) * 0.08;
-      currentRadius += (targetRadius - currentRadius) * 0.14;
-
-      const nx = (mainX / width - 0.5) * 2;
-      const ny = (mainY / height - 0.5) * 2;
-
-      drawTreasuryVaultArtifact(elapsed, nx, ny);
+      currentRadius += (targetRadius - currentRadius) * (isInside ? 0.16 : 0.22);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      ctx.save();
-      ctx.beginPath();
 
-      const blobs = [
-        { x: mainX, y: mainY, r: currentRadius },
-        { x: t1X, y: t1Y, r: currentRadius * 0.74 },
-        { x: t2X, y: t2Y, r: currentRadius * 0.54 },
-        { x: t3X, y: t3Y, r: currentRadius * 0.36 },
-      ];
-      blobs.forEach((b) => {
-        ctx.moveTo(b.x + b.r, b.y);
-        ctx.arc(b.x, b.y, Math.max(b.r, 1), 0, Math.PI * 2);
-      });
-      ctx.clip();
+      if (currentRadius >= 1.2) {
+        const nx = (mainX / width - 0.5) * 2;
+        const ny = (mainY / height - 0.5) * 2;
 
-      ctx.drawImage(sceneCanvas, 0, 0, width, height);
-      ctx.restore();
+        drawTreasuryVaultArtifact(elapsed, nx, ny);
 
-      ctx.strokeStyle = isDark ? 'rgba(243, 179, 62, 0.55)' : 'rgba(140, 13, 206, 0.5)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(mainX, mainY, Math.max(currentRadius, 1), 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.save();
+        ctx.beginPath();
+
+        const blobs = [
+          { x: mainX, y: mainY, r: currentRadius },
+          { x: t1X, y: t1Y, r: currentRadius * 0.74 },
+          { x: t2X, y: t2Y, r: currentRadius * 0.54 },
+          { x: t3X, y: t3Y, r: currentRadius * 0.36 },
+        ];
+        blobs.forEach((b) => {
+          ctx.moveTo(b.x + b.r, b.y);
+          ctx.arc(b.x, b.y, Math.max(b.r, 1), 0, Math.PI * 2);
+        });
+        ctx.clip();
+
+        ctx.drawImage(sceneCanvas, 0, 0, width, height);
+        ctx.restore();
+
+        ctx.strokeStyle = isDark ? 'rgba(243, 179, 62, 0.55)' : 'rgba(140, 13, 206, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(mainX, mainY, Math.max(currentRadius, 1), 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       rafId = requestAnimationFrame(tick);
     };
