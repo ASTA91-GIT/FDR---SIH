@@ -1,6 +1,39 @@
 # FDR360 — Fixed Deposit Receipt Management & Regulatory Intelligence Platform
 
+![FDR360 Animated Regulatory Banner](docs/fdr360-banner.svg)
+
 FDR360 is a full-stack regulatory deposit oversight application for managing institutional Fixed Deposit Receipts (FDRs), multi-engine OCR verification, discrepancy resolution, officer scrutiny, maturity & renewal workflows, release clearances, and local RAG-assisted regulatory guidance.
+
+---
+
+## Animated Verification Pipeline
+
+![FDR360 Animated Verification Pipeline](docs/fdr360-workflow.svg)
+
+```mermaid
+flowchart LR
+  A["Institution Submission<br/>(Certificate + Bank Letter)"] --> B["3-Engine OCR Extraction<br/>(PyMuPDF / Tesseract / Consensus)"]
+  B -->|Field Conflict| C["Discrepancy Queue<br/>(Clarify / Escalate / Resolve)"]
+  B -->|Verified Fields| D["Officer Scrutiny<br/>(Rule Engine + Ollama RAG Advisory)"]
+  C --> D
+  D -->|Approved| E["Active Portfolio &<br/>Maturity Monitoring (30/60/90d)"]
+  E --> F["Renewal / Replacement<br/>(Old-to-New Lineage)"]
+  E --> G["5-Stage Release / Refund<br/>(Officer-Only Sign-Off)"]
+```
+
+---
+
+## Animations, Motion & Micro-Interactions
+
+FDR360 implements restrained, functional UI motion defined in `frontend/tailwind.config.js` and `frontend/src/index.css`:
+
+| Interaction | Implementation | Timing & Accessibility |
+| :--- | :--- | :--- |
+| **Hero Cursor-Reveal Spotlight** | `.hero-reveal-layer` tracks pointer `--mx` / `--my` coordinates in `LandingPage.tsx` with a `220px` radial mask over the OCR schematic grid | `opacity 200ms ease-out`; auto-disabled on touch devices (`hover: none`, `pointer: coarse`) and `prefers-reduced-motion: reduce` |
+| **Motion Design Tokens** | `duration-state-change` (`120ms`, `ease-out`), `duration-surface-enter` (`200ms`, `cubic-bezier(0.2, 0, 0, 1)`), `duration-surface-exit` (`150ms`, `cubic-bezier(0.3, 0, 1, 1)`) | Consistent across buttons, filters, and drawers |
+| **Collapsible Sidebar & Mobile Drawer** | Smooth width transition (`w-60` ↔ `w-16`) in `AppShell.tsx` with responsive slide-over drawer below `lg` | `transition-all duration-surface-enter` |
+| **Dashboard Metric Bars** | Smooth bar width & height fills in `InstitutionDashboard.tsx` for Status Distribution, Maturity Timeline, and Deposit Over Time | `transition-all duration-300` |
+| **OCR Document Transform Controls** | Live CSS `scale()` zoom (`70%–140%`) and `rotate()` (`90°` increments) in `OCRVerificationWorkspace.tsx` | `transition-transform duration-150` |
 
 ---
 
@@ -50,6 +83,9 @@ FDR/
 │   ├── fdr_api/             # Models, serializers, permissions, OCR/RAG services, views, tests
 │   │   └── management/commands/seed_fdr360.py
 │   └── manage.py
+├── docs/
+│   ├── fdr360-banner.svg    # Animated regulatory hero & palette SVG
+│   └── fdr360-workflow.svg  # Animated 4-stage verification pipeline SVG
 ├── frontend/
 │   ├── src/
 │   │   ├── components/      # AppShell (sidebar, topbar, notifications), StatusBadge, ConfirmModal
