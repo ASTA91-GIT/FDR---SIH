@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
@@ -133,3 +135,26 @@ class FDR360ApiTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['rule_profile_code'], 'AICTE-STD-2027')
+
+    def test_ensure_ollama_running_autostarts_when_stopped(self):
+        from .apps import ensure_ollama_running
+
+        with (
+            patch('fdr_api.apps.requests.get', side_effect=OSError('connection refused')),
+            patch('fdr_api.apps.find_ollama_executable', return_value='C:/Ollama/ollama.exe'),
+            patch('fdr_api.apps.subprocess.Popen') as mock_popen,
+        ):
+            self.assertTrue(ensure_ollama_running())
+            mock_popen.assert_called_once()
+            self.assertEqual(mock_popen.call_args[0][0], ['C:/Ollama/ollama.exe', 'serve'])
+
+    def test_ensure_ollama_running_noop_when_already_listening(self):
+        from .apps import ensure_ollama_running
+
+        with (
+            patch('fdr_api.apps.requests.get') as mock_get,
+            patch('fdr_api.apps.subprocess.Popen') as mock_popen,
+        ):
+            mock_get.return_value.status_code = 200
+            self.assertTrue(ensure_ollama_running())
+            mock_popen.assert_not_called()

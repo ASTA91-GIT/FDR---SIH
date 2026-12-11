@@ -384,7 +384,7 @@ def query_regulatory_rag(question: str, fdr_id: int | None = None):
                 gen = requests.post(
                     f"{ollama_url.rstrip('/')}/api/generate",
                     json={'model': chosen_model, 'prompt': prompt, 'stream': False},
-                    timeout=12,
+                    timeout=30,
                 )
                 if gen.status_code == 200 and gen.json().get('response'):
                     answer = gen.json()['response'].strip()
