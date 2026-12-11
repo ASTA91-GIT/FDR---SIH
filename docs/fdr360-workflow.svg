@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 190" width="1200" height="190" role="img" aria-label="FDR360 Animated Verification Pipeline">
+  <rect width="1200" height="190" rx="8" fill="#161220" stroke="#2E263D" stroke-width="1.2" />
+
+  <!-- Connectors with animated pulse packets -->
+  <line x1="275" y1="95" x2="325" y2="95" stroke="#3E3452" stroke-width="2" />
+  <line x1="575" y1="95" x2="625" y2="95" stroke="#3E3452" stroke-width="2" />
+  <line x1="875" y1="95" x2="925" y2="95" stroke="#3E3452" stroke-width="2" />
+
+  <circle cy="95" r="4" fill="#8C0DCE">
+    <animate attributeName="cx" values="275;325" dur="1.4s" repeatCount="indefinite" />
+  </circle>
+  <circle cy="95" r="4" fill="#EC5F0A">
+    <animate attributeName="cx" values="575;625" dur="1.4s" begin="0.45s" repeatCount="indefinite" />
+  </circle>
+  <circle cy="95" r="4" fill="#27845B">
+    <animate attributeName="cx" values="875;925" dur="1.4s" begin="0.9s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Stage 1 -->
+  <g transform="translate(25, 30)">
+    <rect width="250" height="130" rx="6" fill="#1B1626" stroke="#330072" stroke-width="1.5" />
+    <text x="16" y="28" font-family="Source Code Pro, monospace" font-size="11" fill="#BD99FF">01 · INSTITUTION SUBMISSION</text>
+    <text x="16" y="58" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#F2EEF7">Certificate &amp; Bank Letter</text>
+    <text x="16" y="82" font-family="Inter, sans-serif" font-size="12" fill="#B0A8B9">Multipart PDF / Scan Upload</text>
+    <rect x="16" y="98" width="122" height="20" rx="4" fill="#330072" />
+    <text x="24" y="112" font-family="Source Code Pro, monospace" font-size="10.5" fill="#EBDCFF">AICTE ID MAPPED</text>
+  </g>
+
+  <!-- Stage 2 -->
+  <g transform="translate(325, 30)">
+    <rect width="250" height="130" rx="6" fill="#1B1626" stroke="#8C0DCE" stroke-width="1.5" />
+    <text x="16" y="28" font-family="Source Code Pro, monospace" font-size="11" fill="#D58EFF">02 · MULTI-ENGINE OCR</text>
+    <text x="16" y="58" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#F2EEF7">3-Engine Field Consensus</text>
+    <text x="16" y="82" font-family="Inter, sans-serif" font-size="12" fill="#B0A8B9">PaddleOCR · Tesseract · EasyOCR</text>
+    <rect x="16" y="98" width="142" height="20" rx="4" fill="#581E00" />
+    <text x="24" y="112" font-family="Source Code Pro, monospace" font-size="10.5" fill="#FFDBCD">CONFLICT AUTO-FLAG</text>
+  </g>
+
+  <!-- Stage 3 -->
+  <g transform="translate(625, 30)">
+    <rect width="250" height="130" rx="6" fill="#1B1626" stroke="#27845B" stroke-width="1.5" />
+    <text x="16" y="28" font-family="Source Code Pro, monospace" font-size="11" fill="#9BF5C4">03 · OFFICER SCRUTINY</text>
+    <text x="16" y="58" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#F2EEF7">Human-in-the-Loop Sign-Off</text>
+    <text x="16" y="82" font-family="Inter, sans-serif" font-size="12" fill="#B0A8B9">Rule Findings + Ollama RAG Advice</text>
+    <rect x="16" y="98" width="136" height="20" rx="4" fill="#003822" />
+    <text x="24" y="112" font-family="Source Code Pro, monospace" font-size="10.5" fill="#9BF5C4">IMMUTABLE AUDIT LOG</text>
+  </g>
+
+  <!-- Stage 4 -->
+  <g transform="translate(925, 30)">
+    <rect width="250" height="130" rx="6" fill="#1B1626" stroke="#F3B33E" stroke-width="1.5" />
+    <text x="16" y="28" font-family="Source Code Pro, monospace" font-size="11" fill="#F3B33E">04 · LIFECYCLE OVERSIGHT</text>
+    <text x="16" y="58" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#F2EEF7">Maturity, Renewal &amp; Release</text>
+    <text x="16" y="82" font-family="Inter, sans-serif" font-size="12" fill="#B0A8B9">30 / 60 / 90d Alerts &amp; Clearances</text>
+    <rect x="16" y="98" width="142" height="20" rx="4" fill="#432C00" />
+    <text x="24" y="112" font-family="Source Code Pro, monospace" font-size="10.5" fill="#FFEEDA">OFFICER-ONLY RELEASE</text>
+  </g>
+</svg>
