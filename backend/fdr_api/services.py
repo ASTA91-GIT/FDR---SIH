@@ -100,15 +100,25 @@ def _find_tesseract_cmd():
     return None
 
 
+def _normalize_ollama_url(url: str) -> str:
+    """Prefer IPv4 loopback on Windows so `localhost` avoids IPv6 ::1 connection-refused delays."""
+    cleaned = (url or 'http://127.0.0.1:11434').strip().rstrip('/')
+    if cleaned.startswith('http://localhost:'):
+        return 'http://127.0.0.1:' + cleaned[len('http://localhost:'):]
+    if cleaned == 'http://localhost':
+        return 'http://127.0.0.1'
+    return cleaned
+
+
 def check_system_health():
     cfg = RegulatorySettings.objects.first()
-    ollama_url = cfg.ollama_url if cfg else 'http://localhost:11434'
+    ollama_url = _normalize_ollama_url(cfg.ollama_url if cfg else 'http://127.0.0.1:11434')
     ollama_model = cfg.ollama_model if cfg else 'llama3.1:8b-instruct'
 
     ollama_connected = False
     loaded_models = []
     try:
-        resp = requests.get(f"{ollama_url.rstrip('/')}/api/tags", timeout=1.2)
+        resp = requests.get(f"{ollama_url}/api/tags", timeout=2.0)
         if resp.status_code == 200:
             ollama_connected = True
             data = resp.json()
@@ -319,8 +329,20 @@ def run_ocr_extraction_for_fdr(fdr: FDRRecord):
         )
 
 
-def query_regulatory_rag(question: str, fdr_id: int | None = None):
+def _is_greeting_or_smalltalk(question: str) -> bool:
+    cleaned = re.sub(r'[^a-z\s]', '', (question or '').lower()).strip()
+    if not cleaned:
+        return False
+    tokens = cleaned.split()
+    greetings = {'hi', 'hii', 'hiii', 'hiiii', 'hello', 'hey', 'heyy', 'hola', 'namaste', 'thanks', 'thank', 'ok', 'okay', 'yo'}
+    if len(tokens) <= 3 and all(t in greetings or re.fullmatch(r'hi+|hey+', t) for t in tokens):
+        return True
+    return cleaned in {'how are you', 'who are you', 'good morning', 'good afternoon', 'good evening', 'what can you do'}
+
+
+def query_regulatory_rag(question: str, fdr_id: int | None = None, history: list | None = None):
     clauses = list(RegulatoryClause.objects.all())
+    is_smalltalk = _is_greeting_or_smalltalk(question)
     q_tokens = set(re.findall(r'[a-z0-9]{3,}', (question or '').lower()))
 
     scored = []
@@ -329,8 +351,8 @@ def query_regulatory_rag(question: str, fdr_id: int | None = None):
         score = sum(2 if tok in cl.keywords.lower() else 1 for tok in q_tokens if tok in hay)
         scored.append((score, cl))
     scored.sort(key=lambda x: x[0], reverse=True)
-    top_clauses = [c for s, c in scored if s > 0][:3]
-    if not top_clauses:
+    top_clauses = [] if is_smalltalk else [c for s, c in scored if s > 0][:3]
+    if not top_clauses and not is_smalltalk:
         top_clauses = [c for _, c in scored[:2]]
 
     fdr_context = ''
@@ -357,52 +379,79 @@ def query_regulatory_rag(question: str, fdr_id: int | None = None):
             portfolio_note = "Current database records maturing within 90 days or expired: " + "; ".join(items) + "."
 
     sources_text = '\n\n'.join(
-        f"[{c.doc_filename} · {c.clause_ref} · {c.page_ref}]\n{c.content}" for c in top_clauses
+        f"[{c.doc_filename} | {c.clause_ref} | {c.page_ref}]\n{c.content}" for c in top_clauses
     )
 
-    # Try local Ollama if available
+    # Try local Ollama conversational /api/chat if available
     cfg = RegulatorySettings.objects.first()
-    ollama_url = cfg.ollama_url if cfg else 'http://localhost:11434'
+    ollama_url = _normalize_ollama_url(cfg.ollama_url if cfg else 'http://127.0.0.1:11434')
     ollama_model = cfg.ollama_model if cfg else 'llama3.1:8b-instruct'
     used_ollama = False
     answer = ''
 
     try:
-        tags_resp = requests.get(f"{ollama_url.rstrip('/')}/api/tags", timeout=0.8)
+        tags_resp = requests.get(f"{ollama_url}/api/tags", timeout=2.0)
         if tags_resp.status_code == 200:
             models = [m.get('name') for m in tags_resp.json().get('models', []) if m.get('name')]
             if models:
                 chosen_model = ollama_model if ollama_model in models else models[0]
-                prompt = (
-                    "You are the FDR360 Regulatory Assistant for AICTE deposit oversight. "
-                    "Answer concisely, formally, and ONLY using the retrieved regulatory clauses and record context below. "
-                    "Never claim authority to approve or reject an FDR or release funds.\n\n"
-                    f"Retrieved Clauses:\n{sources_text}\n\n"
-                    f"{fdr_context}\n{portfolio_note}\n\n"
-                    f"Question: {question}"
-                )
+                system_parts = [
+                    "You are the FDR360 Regulatory Assistant, a helpful conversational AI for AICTE Fixed Deposit Receipt (FDR) and institutional security deposit oversight.",
+                    "Reply naturally and conversationally to greetings, follow-ups, and general questions.",
+                    "When answering regulatory or portfolio questions, rely on the retrieved AICTE clauses and database context below, cite clause references accurately, and never claim authority to approve/reject an FDR or release funds.",
+                ]
+                if sources_text:
+                    system_parts.append(f"Retrieved Regulatory Clauses:\n{sources_text}")
+                if fdr_context:
+                    system_parts.append(fdr_context)
+                if portfolio_note:
+                    system_parts.append(portfolio_note)
+
+                chat_messages = [{'role': 'system', 'content': "\n\n".join(system_parts)}]
+                for turn in (history or [])[-10:]:
+                    if isinstance(turn, dict):
+                        role = turn.get('role')
+                        content = (turn.get('text') or turn.get('content') or '').strip()
+                        if role in ('user', 'assistant') and content:
+                            chat_messages.append({'role': role, 'content': content})
+                chat_messages.append({'role': 'user', 'content': question})
+
                 gen = requests.post(
-                    f"{ollama_url.rstrip('/')}/api/generate",
-                    json={'model': chosen_model, 'prompt': prompt, 'stream': False},
-                    timeout=30,
+                    f"{ollama_url}/api/chat",
+                    json={
+                        'model': chosen_model,
+                        'messages': chat_messages,
+                        'stream': False,
+                        'keep_alive': '30m',
+                        'options': {'num_ctx': 2048},
+                    },
+                    timeout=90,
                 )
-                if gen.status_code == 200 and gen.json().get('response'):
-                    answer = gen.json()['response'].strip()
-                    used_ollama = True
+                if gen.status_code == 200:
+                    msg_content = (gen.json().get('message') or {}).get('content', '').strip()
+                    if msg_content:
+                        answer = msg_content
+                        used_ollama = True
     except Exception:
         used_ollama = False
 
     if not answer:
-        bullets = [c.content for c in top_clauses]
-        parts = []
-        if fdr_context:
-            parts.append(fdr_context)
-        if portfolio_note:
-            parts.append(portfolio_note)
-        if bullets:
-            parts.append("Based on the indexed AICTE regulatory corpus:")
-            parts.extend([f"• {b}" for b in bullets])
-        answer = "\n\n".join(parts)
+        if is_smalltalk:
+            answer = (
+                "Hello! I am the FDR360 Regulatory Assistant. Ask me about AICTE FDR rules, lock-in tenures, "
+                "required release documents, discrepancies, or upcoming institutional maturities."
+            )
+        else:
+            bullets = [c.content for c in top_clauses]
+            parts = []
+            if fdr_context:
+                parts.append(fdr_context)
+            if portfolio_note:
+                parts.append(portfolio_note)
+            if bullets:
+                parts.append("Based on the indexed AICTE regulatory corpus:")
+                parts.extend([f"• {b}" for b in bullets])
+            answer = "\n\n".join(parts)
 
     return {
         'answer': answer,

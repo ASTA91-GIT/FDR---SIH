@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/fdr360-logo.svg" alt="FDR360 Logo" width="72" height="72" />
+</p>
+
 # FDR360 — Fixed Deposit Receipt Management & Regulatory Intelligence Platform
 
 ![FDR360 Animated Regulatory Banner](docs/fdr360-banner.svg)

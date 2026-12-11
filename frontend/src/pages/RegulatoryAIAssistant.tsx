@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { apiRequest } from '../api';
 import { AppShell } from '../components/AppShell';
@@ -25,6 +25,7 @@ export const RegulatoryAIAssistant: React.FC = () => {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [activeClause, setActiveClause] = useState<RegulatoryClause | null>(null);
+  const threadEndRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'user',
@@ -66,9 +67,17 @@ export const RegulatoryAIAssistant: React.FC = () => {
     return () => clearTimeout(t);
   }, [corpusQuery]);
 
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
+
   const askQuestion = async (questionText: string) => {
     const q = questionText.trim();
     if (!q || loading) return;
+    const history = messages
+      .filter((m) => m.mode !== 'Error')
+      .slice(-10)
+      .map((m) => ({ role: m.role, text: m.text }));
     setMessages((prev) => [...prev, { role: 'user', text: q }]);
     setPrompt('');
     setLoading(true);
@@ -79,7 +88,7 @@ export const RegulatoryAIAssistant: React.FC = () => {
         citations: RegulatoryClause[];
       }>('/ai/query/', {
         method: 'POST',
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify({ question: q, history }),
       });
       setMessages((prev) => [
         ...prev,
@@ -186,9 +195,10 @@ export const RegulatoryAIAssistant: React.FC = () => {
             )}
             {loading && (
               <div className="max-w-md p-gutter-md rounded border border-light-outline dark:border-dark-outline text-body-sm text-light-on-surface-variant">
-                Querying indexed AICTE regulatory corpus...
+                Thinking...
               </div>
             )}
+            <div ref={threadEndRef} />
           </div>
 
           {/* Prompt Input */}

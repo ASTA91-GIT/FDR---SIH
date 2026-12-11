@@ -158,3 +158,34 @@ class FDR360ApiTests(TestCase):
             mock_get.return_value.status_code = 200
             self.assertTrue(ensure_ollama_running())
             mock_popen.assert_not_called()
+
+    def test_conversational_ai_chat_history_and_greeting(self):
+        self.client.force_authenticate(user=self.officer_user)
+        with (
+            patch('fdr_api.services.requests.get') as mock_get,
+            patch('fdr_api.services.requests.post') as mock_post,
+        ):
+            mock_get.return_value.status_code = 200
+            mock_get.return_value.json.return_value = {'models': [{'name': 'llama3.2:3b'}]}
+            mock_post.return_value.status_code = 200
+            mock_post.return_value.json.return_value = {
+                'message': {'content': 'Hello! I can help with FDR submissions, lock-in tenures, and releases.'}
+            }
+
+            resp = self.client.post(
+                '/api/ai/query/',
+                {
+                    'question': 'hiii',
+                    'history': [
+                        {'role': 'user', 'text': 'Previous question'},
+                        {'role': 'assistant', 'text': 'Previous reply'},
+                    ],
+                },
+                format='json',
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.data['mode'], 'Ollama Live RAG')
+            self.assertEqual(resp.data['citations'], [])
+            sent_messages = mock_post.call_args.kwargs['json']['messages']
+            self.assertEqual(sent_messages[1], {'role': 'user', 'content': 'Previous question'})
+            self.assertEqual(sent_messages[-1], {'role': 'user', 'content': 'hiii'})

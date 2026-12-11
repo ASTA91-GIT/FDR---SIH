@@ -22,12 +22,12 @@ import {
   ScrollText,
   Search,
   Settings,
-  ShieldCheck,
   Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import { apiRequest } from '../api';
+import { BrandLogo } from './BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { AppNotification } from '../types';
@@ -198,9 +198,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div>
           <div className="h-14 px-gutter-lg border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
             <Link to="/" className="flex items-center gap-gutter-sm overflow-hidden">
-              <div className="w-7 h-7 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center text-light-on-primary dark:text-dark-on-primary shrink-0">
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              </div>
+              <BrandLogo size={28} />
               {!collapsed && (
                 <span className="font-headline text-title-lg text-light-primary dark:text-dark-primary">
                   FDR360
@@ -246,9 +244,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div>
               <div className="h-14 px-gutter-lg border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
                 <Link to="/" className="flex items-center gap-gutter-sm">
-                  <div className="w-7 h-7 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center text-light-on-primary dark:text-dark-on-primary">
-                    <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  </div>
+                  <BrandLogo size={28} />
                   <span className="font-headline text-title-lg text-light-primary dark:text-dark-primary">
                     FDR360
                   </span>

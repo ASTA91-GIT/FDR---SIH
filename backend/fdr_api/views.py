@@ -1005,9 +1005,10 @@ def ai_corpus(request):
 def ai_query(request):
     question = (request.data.get('question') or '').strip()
     fdr_id = request.data.get('fdr_id')
+    history = request.data.get('history')
     if not question:
         return Response({'detail': 'Please enter a regulatory question.'}, status=400)
-    result = query_regulatory_rag(question, fdr_id=fdr_id)
+    result = query_regulatory_rag(question, fdr_id=fdr_id, history=history if isinstance(history, list) else None)
     record_audit_log(
         request.user,
         request.user.institution.short_name if request.user.institution else request.user.region,

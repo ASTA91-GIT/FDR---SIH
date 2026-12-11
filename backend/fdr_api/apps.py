@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import requests
@@ -26,11 +27,31 @@ def find_ollama_executable() -> str | None:
     return None
 
 
-def ensure_ollama_running(base_url: str = 'http://127.0.0.1:11434') -> bool:
+def prewarm_ollama_model(base_url: str = 'http://127.0.0.1:11434') -> None:
+    """Load the first local Ollama model into GPU/RAM so interactive chat responds immediately."""
+    for _ in range(15):
+        try:
+            tags = requests.get(f"{base_url.rstrip('/')}/api/tags", timeout=1.5)
+            if tags.status_code == 200:
+                models = [m.get('name') for m in tags.json().get('models', []) if m.get('name')]
+                if models:
+                    requests.post(
+                        f"{base_url.rstrip('/')}/api/chat",
+                        json={'model': models[0], 'messages': [], 'keep_alive': '30m'},
+                        timeout=120,
+                    )
+                return
+        except Exception:
+            time.sleep(1.0)
+
+
+def ensure_ollama_running(base_url: str = 'http://127.0.0.1:11434', prewarm: bool = False) -> bool:
     """Ensure local Ollama server is listening; start `ollama serve` detached if installed and stopped."""
     try:
         resp = requests.get(f"{base_url.rstrip('/')}/api/tags", timeout=0.6)
         if resp.status_code == 200:
+            if prewarm:
+                prewarm_ollama_model(base_url)
             return True
     except Exception:
         pass
@@ -53,6 +74,8 @@ def ensure_ollama_running(base_url: str = 'http://127.0.0.1:11434') -> bool:
 
     try:
         subprocess.Popen([exe, 'serve'], **kwargs)
+        if prewarm:
+            prewarm_ollama_model(base_url)
         return True
     except Exception:
         return False
@@ -68,4 +91,9 @@ class FdrApiConfig(AppConfig):
             os.environ.get('RUN_MAIN') == 'true' or '--noreload' in sys.argv
         )
         if is_dev_server:
-            threading.Thread(target=ensure_ollama_running, daemon=True, name='ollama-autostart').start()
+            threading.Thread(
+                target=ensure_ollama_running,
+                kwargs={'prewarm': True},
+                daemon=True,
+                name='ollama-autostart',
+            ).start()

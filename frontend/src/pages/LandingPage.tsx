@@ -14,10 +14,10 @@ import {
   Lock,
   Moon,
   ScanText,
-  ShieldCheck,
   Sun,
   UserCheck,
 } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { Hero3DReveal } from '../components/Hero3DReveal';
 import { useTheme } from '../context/ThemeContext';
 
@@ -63,9 +63,7 @@ export const LandingPage: React.FC = () => {
       <header className="sticky top-0 z-30 bg-light-surface-container dark:bg-dark-surface-container border-b border-light-outline dark:border-dark-outline">
         <div className="max-w-7xl mx-auto px-gutter-xl h-16 flex items-center justify-between gap-gutter-lg">
           <div className="flex items-center gap-gutter-md">
-            <div className="w-9 h-9 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center text-light-on-primary dark:text-dark-on-primary">
-              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-            </div>
+            <BrandLogo size={36} />
             <div>
               <span className="font-headline text-title-lg text-light-primary dark:text-dark-primary tracking-tight">
                 FDR360

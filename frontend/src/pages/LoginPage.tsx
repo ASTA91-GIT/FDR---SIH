@@ -9,12 +9,12 @@ import {
   Lock,
   Moon,
   ShieldAlert,
-  ShieldCheck,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from '../components/BrandLogo';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 const DEMO_ROLES = [
@@ -72,9 +72,7 @@ export const LoginPage: React.FC = () => {
       <aside className="lg:col-span-5 bg-deep-purple text-light-on-primary p-gutter-xl lg:p-12 flex flex-col justify-between min-h-[280px] lg:min-h-screen">
         <div className="flex items-center justify-between">
           <Link to="/" className="inline-flex items-center gap-gutter-md">
-            <div className="w-9 h-9 rounded bg-light-surface-container/15 border border-light-surface-container/25 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5 text-coral-red" aria-hidden="true" />
-            </div>
+            <BrandLogo size={36} className="ring-1 ring-white/25 rounded-[7px]" />
             <span className="font-headline text-headline-md tracking-tight">FDR360</span>
           </Link>
           <span className="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded border border-light-surface-container/25 text-primary-90">
