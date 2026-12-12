@@ -35,23 +35,24 @@ FDR360 implements restrained, functional UI motion defined in `frontend/tailwind
 | :--- | :--- | :--- |
 | **3D Hero Cursor-Reveal (Custody Chronometer & Curved Bond)** | `Hero3DReveal.tsx` renders a bespoke 5-layer 3D **Treasury Custody Chronometer & Curved Security Bond Ribbon** (octagonal bolted vault housing, 32-flute extruded mechanical dial with 10-year lock-in arc, curved 3D cylindrical bond ribbon wrapping across the front, raised 12-tooth brass custody seal, and 3 optical OCR scrutiny calipers) inside a spring-lerped multi-blob cursor aperture on HTML5 `<canvas>` | Smooth `requestAnimationFrame` spring-lerp + capture-phase pointer tracking |
 | **Motion Design Tokens** | `duration-state-change` (`120ms`, `ease-out`), `duration-surface-enter` (`200ms`, `cubic-bezier(0.2, 0, 0, 1)`), `duration-surface-exit` (`150ms`, `cubic-bezier(0.3, 0, 1, 1)`) | Consistent across buttons, filters, and drawers |
-| **Collapsible Sidebar & Mobile Drawer** | Smooth width transition (`w-60` ↔ `w-16`) in `AppShell.tsx` with responsive slide-over drawer below `lg` | `transition-all duration-surface-enter` |
-| **Dashboard Metric Bars** | Smooth bar width & height fills in `InstitutionDashboard.tsx` for Status Distribution, Maturity Timeline, and Deposit Over Time | `transition-all duration-300` |
+| **Collapsible Sidebar & Mobile Drawer** | Smooth width transition (`w-60` ↔ `w-16`) in `AppShell.tsx` with responsive slide-over drawer below `lg` | `transition-[width] duration-surface-enter` |
+| **Dashboard Metric Bars** | Smooth bar width & height fills in `InstitutionDashboard.tsx` for Status Distribution, Maturity Timeline, and Deposit Over Time | `transition-[width] duration-200`, `transition-[height] duration-200` |
 | **OCR Document Transform Controls** | Live CSS `scale()` zoom (`70%–140%`) and `rotate()` (`90°` increments) in `OCRVerificationWorkspace.tsx` | `transition-transform duration-150` |
 
 ---
 
 ## Design System & Visual Identity
 
-The UI is built directly from the Google Stitch design specification (`fdr360_design_system.md` and 15 Stitch reference screens):
+The UI follows the Google Stitch design specification and the engineering rules documented in [`DESIGN.md`](DESIGN.md):
 
+- **Brand Logo & Identity:** Custom geometric **FDR360** emblem ([`docs/fdr360-logo.svg`](docs/fdr360-logo.svg), [`BrandLogo.tsx`](frontend/src/components/BrandLogo.tsx), and [`favicon.svg`](frontend/public/favicon.svg)) built with a `#330072` vault plate, `#8C0DCE` border, `#F3B33E` 360-degree oversight arc, `#EC5F0A` discrepancy beacon, and white custody ledger-check monogram.
 - **Brand Color Palette:**
   - Deep Purple: `#330072` (primary navigation anchors, headings, primary buttons)
   - Purple: `#8C0DCE` (secondary actions, focus rings, AI indicators)
   - Warm Orange / Amber: `#EC5F0A` (pending actions, maturity alerts, warnings)
   - Gold / Coral Accent: `#F3B33E` (secondary highlights, portal branding accents)
   - Semantic Status: `#27845B` (verified / approved) and `#C43C4E` (discrepancy / error / rejection)
-- **Typography:** `Inter` (UI, headings, dense financial tables) and `Source Code Pro` (FDR numbers, AICTE Permanent IDs, OCR comparisons, `tabular-nums` INR currency amounts).
+- **Typography & Craft:** `Inter` (UI, headings, dense financial tables) and `Source Code Pro` (FDR numbers, AICTE Permanent IDs, OCR comparisons, `tabular-nums` INR currency amounts). Explicit CSS property transitions only, consistent loading skeleton rows, recoverable error banners (`PageFeedback.tsx`), and role-based operator labels.
 - **Themes & Interaction:** Full Light Mode (`#F8F7FA` / `#FFFFFF`) and Dark Mode (`#120E1A` / `#1B1626`) support, collapsible 240px/64px sidebar, mobile navigation drawer, and pointer-following hero spotlight layer (`.hero-reveal-layer`) with reduced-motion and touch-device fallbacks.
 
 ---
@@ -74,7 +75,7 @@ The UI is built directly from the Google Stitch design specification (`fdr360_de
 ### OCR, Document Processing, Exports & Local AI
 - **OCR & Extraction:** `pymupdf` (`fitz`), `pillow`, and `pytesseract` (wired to local Tesseract binary when installed), with runtime availability checks for `easyocr` and `paddleocr`.
 - **Exports:** `reportlab` for formatted PDF regulatory reports and Python `csv` for CSV exports.
-- **Regulatory AI (RAG):** Local **Ollama** HTTP integration (`http://localhost:11434`, configurable in Administration) with automatic indexed SQLite clause retrieval fallback over `RegulatoryClause` records when Ollama is unavailable.
+- **Regulatory AI (Conversational RAG):** Multi-turn local **Ollama `/api/chat`** integration (`http://127.0.0.1:11434`, IPv4-normalized, `num_ctx: 2048`, `keep_alive: 30m`) with automatic background startup and GPU/RAM model pre-warming (`FdrApiConfig.ready()` in `backend/fdr_api/apps.py`) plus automatic indexed SQLite clause retrieval fallback over `RegulatoryClause` records when Ollama is unavailable.
 
 ---
 
@@ -85,14 +86,17 @@ FDR/
 ├── backend/
 │   ├── config/              # Django project settings & root URL routing
 │   ├── fdr_api/             # Models, serializers, permissions, OCR/RAG services, views, tests
+│   │   ├── apps.py          # Auto-starts & pre-warms local Ollama on backend boot
 │   │   └── management/commands/seed_fdr360.py
 │   └── manage.py
 ├── docs/
 │   ├── fdr360-banner.svg    # Animated regulatory hero & palette SVG
+│   ├── fdr360-logo.svg      # Official FDR360 geometric SVG emblem
 │   └── fdr360-workflow.svg  # Animated 4-stage verification pipeline SVG
 ├── frontend/
+│   ├── public/favicon.svg   # Browser tab emblem
 │   ├── src/
-│   │   ├── components/      # AppShell (sidebar, topbar, notifications), StatusBadge, ConfirmModal
+│   │   ├── components/      # AppShell, BrandLogo, Hero3DReveal, PageFeedback, StatusBadge, ConfirmModal
 │   │   ├── context/         # AuthContext, ThemeContext
 │   │   ├── pages/           # All 15 Stitch screens converted to React + TypeScript
 │   │   ├── api.ts           # Fetch & file download client
@@ -100,6 +104,9 @@ FDR/
 │   │   └── App.tsx          # Application router & protected routes
 │   ├── tailwind.config.js   # Stitch color, typography, spacing & motion tokens
 │   └── vite.config.ts
+├── scripts/lint-tells.sh    # Anti-slop UI linter rules
+├── DESIGN.md                # Design system & UI craft specification
+├── start.ps1                # One-command launcher (Ollama + Django + Vite)
 └── README.md
 ```
 
@@ -129,18 +136,31 @@ FDR/
 
 ## Local Setup & Running
 
-### 1. Backend (Django)
+### Option A: One-Command Full Stack (Windows PowerShell)
 
 From the project root (`FDR/`):
 
 ```powershell
-# Activate / use the project virtual environment
+.\start.ps1
+```
+
+This starts local **Ollama** (if installed), the **Django API** (`http://127.0.0.1:8000`), and the **Vite dev server** (`http://127.0.0.1:5173`).
+
+### Option B: Manual Terminal Commands
+
+#### 1. Backend (Django + Auto-Started Local LLM)
+
+From the project root (`FDR/`):
+
+```powershell
 .\.venv\Scripts\python.exe backend\manage.py migrate
 .\.venv\Scripts\python.exe backend\manage.py seed_fdr360
 .\.venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000
 ```
 
-### 2. Frontend (Vite + React)
+> Starting the backend automatically detects local `ollama.exe`, launches `ollama serve` in the background if it isn't running, and pre-warms the local model (`num_ctx: 2048`, `keep_alive: 30m`). Set `FDR360_AUTO_START_OLLAMA=0` to disable auto-start.
+
+#### 2. Frontend (Vite + React)
 
 In a second terminal from `FDR/frontend/`:
 
@@ -168,17 +188,18 @@ The `seed_fdr360` command provisions three accounts across the RBAC tiers:
 
 ## Verification & Tests
 
-Run the Django API & workflow test suite:
+Run the Django API, RBAC, auto-start & RAG test suite (8 tests):
 
 ```powershell
 .\.venv\Scripts\python.exe backend\manage.py test fdr_api
 ```
 
-Run the TypeScript compiler check and Vite production build:
+Run the TypeScript compiler check, Vite production build, and anti-slop UI check:
 
 ```powershell
 Push-Location frontend
 node node_modules/typescript/bin/tsc -b
 node node_modules/vite/bin/vite.js build
 Pop-Location
+bash scripts/lint-tells.sh frontend/src
 ```
