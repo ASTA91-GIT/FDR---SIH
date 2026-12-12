@@ -136,7 +136,19 @@ FDR/
 
 ## Local Setup & Running
 
-### Option A: One-Command Full Stack (Windows PowerShell)
+### First-Time Database & Dependency Setup
+
+Run once from the project root (`FDR/`):
+
+```powershell
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py seed_fdr360
+cd frontend
+npm install
+cd ..
+```
+
+### Option A: One-Command Full Stack (Recommended on Windows)
 
 From the project root (`FDR/`):
 
@@ -144,33 +156,30 @@ From the project root (`FDR/`):
 .\start.ps1
 ```
 
-This starts local **Ollama** (if installed), the **Django API** (`http://127.0.0.1:8000`), and the **Vite dev server** (`http://127.0.0.1:5173`).
+This launches local **Ollama** (if installed), the **Django API** (`http://127.0.0.1:8000`), and the **Vite dev server** (`http://127.0.0.1:5173`).
 
-### Option B: Manual Terminal Commands
+### Option B: Run Backend & Frontend in Separate Terminals
 
-#### 1. Backend (Django + Auto-Started Local LLM)
-
-From the project root (`FDR/`):
+#### 1. Backend + Auto-Started Local LLM (Terminal 1, from `FDR/`)
 
 ```powershell
-.\.venv\Scripts\python.exe backend\manage.py migrate
-.\.venv\Scripts\python.exe backend\manage.py seed_fdr360
 .\.venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000
 ```
 
-> Starting the backend automatically detects local `ollama.exe`, launches `ollama serve` in the background if it isn't running, and pre-warms the local model (`num_ctx: 2048`, `keep_alive: 30m`). Set `FDR360_AUTO_START_OLLAMA=0` to disable auto-start.
+> Running `runserver` automatically detects local `ollama.exe`, starts `ollama serve` in the background if stopped, and pre-warms `llama3.2:3b` on your GPU (`num_ctx: 2048`, `keep_alive: 30m`). Set `FDR360_AUTO_START_OLLAMA=0` to disable auto-start.
 
-#### 2. Frontend (Vite + React)
-
-In a second terminal from `FDR/frontend/`:
+#### 2. Frontend (Terminal 2, from `FDR/frontend/`)
 
 ```powershell
-npm install
-# Invoke Vite directly via node (recommended on Windows paths containing '&')
+cd frontend
 node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173/` in your browser.
+> Invoke Vite directly via `node` rather than `npm run dev` on Windows if the repository path contains `&` (such as `WORK & CODING`), since `.cmd` wrapper scripts split on `&`.
+
+### Open the App
+
+Visit **`http://127.0.0.1:5173/`** and sign in at `/login` (or use the quick-fill role cards on the login page).
 
 ---
 
