@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Download,
@@ -207,8 +207,8 @@ export const OCRVerificationWorkspace: React.FC = () => {
   return (
     <AppShell
       sectionLabel="FDR Management"
-      pageLabel={`Document Verification (${fdr?.fdr_number || 'Loading...'})`}
-      headerBadge={fdr?.is_demo ? 'SYNTHETIC DEMO RECORD' : 'UPLOADED RECORD'}
+      pageLabel={`Document Verification (${fdr?.fdr_number || (loading ? 'Loading...' : 'No Records')})`}
+      headerBadge={fdr ? (fdr.is_demo ? 'SYNTHETIC DEMO RECORD' : 'LIVE RECORD') : 'EMPTY QUEUE'}
       showSearch={false}
     >
       <main className="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
@@ -274,6 +274,23 @@ export const OCRVerificationWorkspace: React.FC = () => {
         )}
 
         {/* Two-Panel OCR Scrutiny Workspace */}
+        {!loading && !fdr ? (
+          <section className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
+            <FileText className="w-8 h-8 text-light-secondary dark:text-dark-secondary" aria-hidden="true" />
+            <div>
+              <h2 className="font-title text-title-lg">No FDR Records in Verification Queue</h2>
+              <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+                Submit a Fixed Deposit Receipt certificate or bank confirmation letter to run multi-engine OCR verification.
+              </p>
+            </div>
+            <Link
+              to="/submit-fdr"
+              className="px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-md hover:opacity-90"
+            >
+              Submit New FDR
+            </Link>
+          </section>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
           {/* LEFT PANEL: Original Uploaded Document Viewer */}
           <section className="lg:col-span-5 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md overflow-hidden flex flex-col">
@@ -780,6 +797,7 @@ export const OCRVerificationWorkspace: React.FC = () => {
             </div>
           </section>
         </div>
+        )}
       </main>
 
       {/* Flag Discrepancy Modal */}

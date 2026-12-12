@@ -92,7 +92,7 @@ export const InstitutionDashboard: React.FC = () => {
                 Institution Overview
               </h1>
               <span className="px-gutter-sm py-0.5 rounded bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm">
-                DEMO DATA
+                LIVE WORKSPACE
               </span>
             </div>
             <p className="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs">
