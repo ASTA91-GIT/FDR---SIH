@@ -189,3 +189,25 @@ class FDR360ApiTests(TestCase):
             sent_messages = mock_post.call_args.kwargs['json']['messages']
             self.assertEqual(sent_messages[1], {'role': 'user', 'content': 'Previous question'})
             self.assertEqual(sent_messages[-1], {'role': 'user', 'content': 'hiii'})
+
+    def test_ocr_rerun_and_reupload_workflow(self):
+        self.client.force_authenticate(user=self.officer_user)
+        target = FDRRecord.objects.first()
+        rerun = self.client.post(f'/api/fdrs/{target.id}/ocr-action/', {'action': 'rerun_ocr'}, format='json')
+        self.assertEqual(rerun.status_code, 200)
+        self.assertIn('ocr_diagnostics', rerun.data)
+        self.assertEqual(len(rerun.data['ocr_fields']), 10)
+
+        replacement = SimpleUploadedFile(
+            'test_fdr_reupload.txt',
+            f'STATE BANK OF INDIA\nFDR NO: {target.fdr_number}\nAmount: Rs. {target.deposit_amount}\n{target.issue_date.strftime("%d/%m/%Y")} {target.maturity_date.strftime("%d/%m/%Y")}\n{target.interest_rate}%'.encode('utf-8'),
+            content_type='text/plain',
+        )
+        reup = self.client.post(
+            f'/api/fdrs/{target.id}/ocr-action/',
+            {'action': 'reupload_files', 'fdr_certificate': replacement},
+            format='multipart',
+        )
+        self.assertEqual(reup.status_code, 200)
+        self.assertFalse(reup.data['reupload_requested'])
+        self.assertGreater(reup.data['ocr_diagnostics']['pdf_text_chars'], 0)

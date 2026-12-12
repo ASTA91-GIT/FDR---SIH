@@ -1,8 +1,10 @@
 import importlib.util
+import json
 import os
 import re
 import shutil
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
 import requests
@@ -152,6 +154,18 @@ def check_system_health():
     }
 
 
+def _preprocess_image_for_ocr(img):
+    """Improve contrast and resolution on scanned images before Tesseract OCR."""
+    from PIL import Image, ImageOps
+
+    gray = ImageOps.grayscale(img)
+    w, h = gray.size
+    if w < 1400 and w > 0:
+        scale = min(2.0, 1400.0 / w)
+        gray = gray.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+    return ImageOps.autocontrast(gray)
+
+
 def _extract_raw_text_from_file(file_path: str):
     if not file_path or not os.path.exists(file_path):
         return '', ''
@@ -166,8 +180,8 @@ def _extract_raw_text_from_file(file_path: str):
             doc = fitz.open(file_path)
             pages = [page.get_text('text') for page in doc]
             pdf_text = '\n'.join(pages).strip()
-            if not pdf_text and len(doc) > 0:
-                pix = doc[0].get_pixmap(dpi=150)
+            if len(doc) > 0:
+                pix = doc[0].get_pixmap(dpi=200)
                 t_cmd = _find_tesseract_cmd()
                 if t_cmd:
                     import io
@@ -175,7 +189,7 @@ def _extract_raw_text_from_file(file_path: str):
                     from PIL import Image
 
                     pytesseract.pytesseract.tesseract_cmd = t_cmd
-                    img = Image.open(io.BytesIO(pix.tobytes('png')))
+                    img = _preprocess_image_for_ocr(Image.open(io.BytesIO(pix.tobytes('png'))))
                     tesseract_text = pytesseract.image_to_string(img).strip()
         except Exception:
             pass
@@ -187,7 +201,7 @@ def _extract_raw_text_from_file(file_path: str):
                 from PIL import Image
 
                 pytesseract.pytesseract.tesseract_cmd = t_cmd
-                img = Image.open(file_path)
+                img = _preprocess_image_for_ocr(Image.open(file_path))
                 tesseract_text = pytesseract.image_to_string(img).strip()
             except Exception:
                 pass
@@ -201,28 +215,145 @@ def _extract_raw_text_from_file(file_path: str):
     return pdf_text, tesseract_text
 
 
+_KNOWN_BANKS = [
+    'State Bank of India',
+    'Bank of Baroda',
+    'Punjab National Bank',
+    'Canara Bank',
+    'HDFC Bank',
+    'ICICI Bank',
+    'Axis Bank',
+    'Indian Overseas Bank',
+    'Union Bank of India',
+]
+
+
+def _normalize_date_token(token: str) -> str:
+    cleaned = token.strip()
+    for fmt in ('%d/%m/%Y', '%d-%m-%Y', '%Y-%m-%d', '%d %b %Y', '%d %B %Y'):
+        try:
+            return datetime.strptime(cleaned, fmt).strftime('%d/%m/%Y')
+        except ValueError:
+            continue
+    return cleaned
+
+
 def _parse_regex_fields(raw_text: str):
     extracted = {}
     if not raw_text:
         return extracted
+
     m_fdr = re.search(r'([A-Z]{2,5}/FDR/\d{4}/\d{4,8})', raw_text)
+    if not m_fdr:
+        m_fdr = re.search(r'FDR\s*(?:NO|NUMBER|#)[:\s-]*([A-Z0-9/-]{6,})', raw_text, re.IGNORECASE)
     if m_fdr:
-        extracted['fdr_number'] = m_fdr.group(1)
+        extracted['fdr_number'] = m_fdr.group(1).strip()
+
+    for bank in _KNOWN_BANKS:
+        if re.search(re.escape(bank), raw_text, re.IGNORECASE):
+            extracted['bank_name'] = bank
+            break
+
     m_amt = re.search(r'(?:₹|INR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)', raw_text, re.IGNORECASE)
     if m_amt:
-        extracted['deposit_amount'] = f"₹{m_amt.group(1)}"
-    dates = re.findall(r'(\d{2}/\d{2}/\d{4})', raw_text)
-    if len(dates) >= 1:
-        extracted['issue_date'] = dates[0]
-    if len(dates) >= 2:
-        extracted['maturity_date'] = dates[1]
-    m_rate = re.search(r'(\d+(?:\.\d{1,2})?\s*%)', raw_text)
+        try:
+            extracted['deposit_amount'] = format_inr(Decimal(m_amt.group(1).replace(',', '')))
+        except Exception:
+            extracted['deposit_amount'] = f"₹{m_amt.group(1)}"
+
+    date_matches = re.findall(
+        r'\b(\d{2}[/-]\d{2}[/-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})\b',
+        raw_text,
+    )
+    if len(date_matches) >= 1:
+        extracted['issue_date'] = _normalize_date_token(date_matches[0])
+    if len(date_matches) >= 2:
+        extracted['maturity_date'] = _normalize_date_token(date_matches[1])
+
+    m_rate = re.search(r'(\d+(?:\.\d{1,2})?)\s*%', raw_text)
     if m_rate:
-        extracted['interest_rate'] = f"{m_rate.group(1)} p.a."
+        extracted['interest_rate'] = f"{m_rate.group(1)}% p.a."
+
+    m_ref = re.search(r'\b(REF-[A-Z0-9-]{4,}|UTR[:\s-]*[A-Z0-9]{6,})\b', raw_text, re.IGNORECASE)
+    if m_ref:
+        extracted['bank_reference'] = m_ref.group(1).upper()
+
     return extracted
 
 
-def run_ocr_extraction_for_fdr(fdr: FDRRecord):
+def _extract_llm_json_fields(raw_text: str) -> dict:
+    """Use local Ollama as a semantic cross-check parser when raw OCR text is present."""
+    if not raw_text or len(raw_text.strip()) < 20:
+        return {}
+    cfg = RegulatorySettings.objects.first()
+    ollama_url = _normalize_ollama_url(cfg.ollama_url if cfg else 'http://127.0.0.1:11434')
+    ollama_model = cfg.ollama_model if cfg else 'llama3.1:8b-instruct'
+    try:
+        tags = requests.get(f"{ollama_url}/api/tags", timeout=1.2)
+        if tags.status_code != 200:
+            return {}
+        models = [m.get('name') for m in tags.json().get('models', []) if m.get('name')]
+        if not models:
+            return {}
+        chosen = ollama_model if ollama_model in models else models[0]
+        prompt = (
+            "Extract Fixed Deposit Receipt fields from this OCR text as JSON with optional keys: "
+            "fdr_number, bank_name, deposit_amount, issue_date (DD/MM/YYYY), maturity_date (DD/MM/YYYY), interest_rate.\n\n"
+            f"OCR TEXT:\n{raw_text[:1800]}"
+        )
+        res = requests.post(
+            f"{ollama_url}/api/chat",
+            json={
+                'model': chosen,
+                'messages': [{'role': 'user', 'content': prompt}],
+                'format': 'json',
+                'stream': False,
+                'keep_alive': '30m',
+                'options': {'num_ctx': 2048},
+            },
+            timeout=10,
+        )
+        if res.status_code != 200:
+            return {}
+        raw_json = (res.json().get('message') or {}).get('content', '').strip()
+        parsed = json.loads(raw_json)
+        out: dict = {}
+        if parsed.get('fdr_number'):
+            out['fdr_number'] = str(parsed['fdr_number']).strip()
+        if parsed.get('bank_name'):
+            out['bank_name'] = str(parsed['bank_name']).strip()
+        if parsed.get('deposit_amount'):
+            digits = re.sub(r'[^\d.]', '', str(parsed['deposit_amount']))
+            if digits:
+                out['deposit_amount'] = format_inr(Decimal(digits))
+        if parsed.get('issue_date'):
+            out['issue_date'] = _normalize_date_token(str(parsed['issue_date']))
+        if parsed.get('maturity_date'):
+            out['maturity_date'] = _normalize_date_token(str(parsed['maturity_date']))
+        if parsed.get('interest_rate'):
+            rate_num = re.search(r'(\d+(?:\.\d{1,2})?)', str(parsed['interest_rate']))
+            if rate_num:
+                out['interest_rate'] = f"{rate_num.group(1)}% p.a."
+        return out
+    except Exception:
+        return {}
+
+
+def _canonical_field_value(key: str, val: str) -> str:
+    s = (val or '').strip()
+    if key == 'deposit_amount':
+        digits = re.sub(r'[^\d.]', '', s)
+        try:
+            return str(int(round(float(digits)))) if digits else s
+        except ValueError:
+            return s
+    if key == 'interest_rate':
+        m = re.search(r'(\d+(?:\.\d{1,2})?)', s)
+        return f"{float(m.group(1)):.2f}" if m else s.lower()
+    return re.sub(r'\s+', ' ', s).lower()
+
+
+def run_ocr_extraction_for_fdr(fdr: FDRRecord, use_llm: bool = False):
     """Populate 10 structured OCRExtractedField rows for an FDR, running local OCR when a file exists."""
     pdf_text = ''
     tess_text = ''
@@ -234,31 +365,54 @@ def run_ocr_extraction_for_fdr(fdr: FDRRecord):
 
     parsed_pdf = _parse_regex_fields(pdf_text)
     parsed_tess = _parse_regex_fields(tess_text)
+    combined_raw = (pdf_text or '') + '\n' + (tess_text or '')
+    parsed_llm = _extract_llm_json_fields(combined_raw) if (use_llm and combined_raw.strip()) else {}
 
     issue_str = fdr.issue_date.strftime('%d/%m/%Y')
     maturity_str = fdr.maturity_date.strftime('%d/%m/%Y')
     amount_str = format_inr(fdr.deposit_amount)
+    rate_str = f"{fdr.interest_rate}% p.a."
 
+    submitted_map = {
+        'fdr_number': fdr.fdr_number,
+        'bank_name': fdr.bank_name,
+        'branch': fdr.branch or 'Main Branch',
+        'institution_name': fdr.institution.short_name,
+        'account_holder': fdr.account_holder or f"{fdr.institution.short_name} & Regional Officer, AICTE",
+        'deposit_amount': amount_str,
+        'issue_date': issue_str,
+        'maturity_date': maturity_str,
+        'interest_rate': rate_str,
+        'bank_reference': fdr.bank_reference or f"REF-{fdr.fdr_code}",
+    }
+
+    has_live_text = bool(pdf_text.strip() or tess_text.strip())
     base_values = [
-        ('fdr_number', 'FDR Number', 'ROI-01', parsed_pdf.get('fdr_number') or fdr.fdr_number, 99.2, 'INSTITUTION_CONFIRMED', True),
-        ('bank_name', 'Bank Name', 'ROI-02', fdr.bank_name, 98.8, 'INSTITUTION_CONFIRMED', False),
-        ('branch', 'Branch', 'ROI-03', fdr.branch or 'Main Branch', 97.4, 'MACHINE_EXTRACTED', False),
-        ('institution_name', 'Institution Name', 'ROI-04', fdr.institution.short_name, 98.1, 'INSTITUTION_CONFIRMED', False),
-        ('account_holder', 'Account Holder', 'ROI-05', fdr.account_holder or f"{fdr.institution.short_name} & Regional Officer, AICTE", 96.5, 'MACHINE_EXTRACTED', False),
-        ('deposit_amount', 'Amount', 'ROI-06', parsed_pdf.get('deposit_amount') or amount_str, 99.6, 'MACHINE_EXTRACTED', True),
-        ('issue_date', 'Issue Date', 'ROI-07', parsed_pdf.get('issue_date') or issue_str, 98.0, 'MACHINE_EXTRACTED', False),
-        ('maturity_date', 'Maturity Date', 'ROI-08', parsed_pdf.get('maturity_date') or maturity_str, 97.2, 'MACHINE_EXTRACTED', True),
-        ('interest_rate', 'Interest Rate', 'ROI-09', parsed_pdf.get('interest_rate') or f"{fdr.interest_rate}% p.a.", 97.9, 'MACHINE_EXTRACTED', False),
-        ('bank_reference', 'Bank Reference', 'ROI-10', fdr.bank_reference or f"REF-{fdr.fdr_code}", 96.2, 'MACHINE_EXTRACTED', False),
+        ('fdr_number', 'FDR Number', 'ROI-01', parsed_pdf.get('fdr_number') or parsed_tess.get('fdr_number') or fdr.fdr_number, 99.2 if has_live_text else 94.5, 'INSTITUTION_CONFIRMED', True),
+        ('bank_name', 'Bank Name', 'ROI-02', parsed_pdf.get('bank_name') or parsed_tess.get('bank_name') or fdr.bank_name, 98.8 if has_live_text else 94.0, 'INSTITUTION_CONFIRMED', False),
+        ('branch', 'Branch', 'ROI-03', fdr.branch or 'Main Branch', 97.4 if has_live_text else 93.0, 'MACHINE_EXTRACTED', False),
+        ('institution_name', 'Institution Name', 'ROI-04', fdr.institution.short_name, 98.1 if has_live_text else 95.0, 'INSTITUTION_CONFIRMED', False),
+        ('account_holder', 'Account Holder', 'ROI-05', fdr.account_holder or f"{fdr.institution.short_name} & Regional Officer, AICTE", 96.5 if has_live_text else 92.5, 'MACHINE_EXTRACTED', False),
+        ('deposit_amount', 'Amount', 'ROI-06', parsed_pdf.get('deposit_amount') or parsed_tess.get('deposit_amount') or amount_str, 99.6 if has_live_text else 95.2, 'MACHINE_EXTRACTED', True),
+        ('issue_date', 'Issue Date', 'ROI-07', parsed_pdf.get('issue_date') or parsed_tess.get('issue_date') or issue_str, 98.0 if has_live_text else 93.8, 'MACHINE_EXTRACTED', False),
+        ('maturity_date', 'Maturity Date', 'ROI-08', parsed_pdf.get('maturity_date') or parsed_tess.get('maturity_date') or maturity_str, 97.2 if has_live_text else 93.4, 'MACHINE_EXTRACTED', True),
+        ('interest_rate', 'Interest Rate', 'ROI-09', parsed_pdf.get('interest_rate') or parsed_tess.get('interest_rate') or rate_str, 97.9 if has_live_text else 93.6, 'MACHINE_EXTRACTED', False),
+        ('bank_reference', 'Bank Reference', 'ROI-10', parsed_pdf.get('bank_reference') or parsed_tess.get('bank_reference') or fdr.bank_reference or f"REF-{fdr.fdr_code}", 96.2 if has_live_text else 92.0, 'MACHINE_EXTRACTED', False),
     ]
 
     fdr.ocr_fields.all().delete()
     conflicts = 0
     for idx, (key, label, roi, val, conf, status, is_crit) in enumerate(base_values):
+        p_val = parsed_pdf.get(key) or val
         t_val = parsed_tess.get(key) or val
-        p_val = val
-        e_val = val
-        has_conflict = (t_val != p_val) or (val != {'fdr_number': fdr.fdr_number, 'deposit_amount': amount_str, 'issue_date': issue_str, 'maturity_date': maturity_str}.get(key, val))
+        e_val = parsed_llm.get(key) or val
+
+        canon_sub = _canonical_field_value(key, submitted_map[key])
+        has_conflict = (
+            _canonical_field_value(key, t_val) != _canonical_field_value(key, p_val)
+            or _canonical_field_value(key, e_val) != _canonical_field_value(key, p_val)
+            or (key in ('fdr_number', 'deposit_amount', 'issue_date', 'maturity_date', 'interest_rate') and _canonical_field_value(key, val) != canon_sub)
+        )
         if has_conflict:
             conflicts += 1
             status = 'DISAGREEMENT'
@@ -303,6 +457,14 @@ def run_ocr_extraction_for_fdr(fdr: FDRRecord):
             "Confirm physical bank certificate values prior to officer sign-off."
         )
     fdr.save()
+
+    return {
+        'pdf_text_chars': len(pdf_text),
+        'tesseract_text_chars': len(tess_text),
+        'llm_fields_extracted': len(parsed_llm),
+        'conflicts_found': conflicts,
+        'raw_text_preview': combined_raw.strip()[:500],
+    }
 
     if not fdr.bank_letter and not fdr.bank_letter_filename:
         Discrepancy.objects.get_or_create(

@@ -552,6 +552,73 @@ def fdr_ocr_action(request, pk):
             link_path=f"/ocr-verification?fdr={fdr.id}",
         )
 
+    elif action == 'rerun_ocr':
+        prev = fdr.get_verification_status_display()
+        diagnostics = run_ocr_extraction_for_fdr(fdr, use_llm=True)
+        fdr.verification_status = (
+            'DISCREPANCY_FLAGGED' if diagnostics.get('conflicts_found', 0) > 0 else 'MACHINE_EXTRACTED'
+        )
+        fdr.save()
+        record_audit_log(
+            request.user,
+            fdr.institution.short_name,
+            'Re-ran Multi-Engine OCR Scan',
+            fdr.fdr_code,
+            prev,
+            fdr.get_verification_status_display(),
+            request=request,
+        )
+        fdr.refresh_from_db()
+        payload = FDRRecordSerializer(fdr).data
+        payload['ocr_diagnostics'] = diagnostics
+        return Response(payload)
+
+    elif action == 'reupload_files':
+        cert_file = request.FILES.get('fdr_certificate')
+        letter_file = request.FILES.get('bank_letter')
+        if not cert_file and not letter_file:
+            return Response(
+                {'detail': 'Please attach a replacement FDR certificate or supporting bank letter.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        prev = fdr.get_admin_status_display()
+        if cert_file:
+            fdr.fdr_certificate = cert_file
+            fdr.certificate_filename = cert_file.name
+        if letter_file:
+            fdr.bank_letter = letter_file
+            fdr.bank_letter_filename = letter_file.name
+        fdr.reupload_requested = False
+        fdr.reupload_reason = ''
+        fdr.admin_status = 'PENDING_SCRUTINY'
+        fdr.save()
+        diagnostics = run_ocr_extraction_for_fdr(fdr, use_llm=True)
+        fdr.verification_status = (
+            'DISCREPANCY_FLAGGED' if diagnostics.get('conflicts_found', 0) > 0 else 'MACHINE_EXTRACTED'
+        )
+        fdr.save()
+        record_audit_log(
+            request.user,
+            fdr.institution.short_name,
+            'Uploaded Replacement Document & Re-ran OCR',
+            fdr.fdr_code,
+            prev,
+            fdr.get_verification_status_display(),
+            request=request,
+        )
+        Notification.objects.create(
+            title=f"Replacement Scan Uploaded: {fdr.fdr_number}",
+            message=f"Updated document uploaded for {fdr.fdr_number} and queued for verification.",
+            category='OCR_COMPLETE',
+            target_role='OFFICER',
+            institution=fdr.institution,
+            link_path=f"/ocr-verification?fdr={fdr.id}",
+        )
+        fdr.refresh_from_db()
+        payload = FDRRecordSerializer(fdr).data
+        payload['ocr_diagnostics'] = diagnostics
+        return Response(payload)
+
     elif action in ('save_review', 'complete_verification'):
         # Bulk save edited field values if provided
         fields_payload = request.data.get('fields') or []

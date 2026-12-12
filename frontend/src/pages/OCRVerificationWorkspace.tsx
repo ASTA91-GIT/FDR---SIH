@@ -1,19 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   Download,
   FileText,
   Info,
+  RefreshCw,
   RotateCw,
+  Upload,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { apiRequest } from '../api';
 import { AppShell } from '../components/AppShell';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { ErrorBanner, TableSkeletonRows } from '../components/PageFeedback';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
-import { FDRRecord, OCRExtractedField } from '../types';
+import { FDRRecord, OCRDiagnostics, OCRExtractedField } from '../types';
 
 export const OCRVerificationWorkspace: React.FC = () => {
   const { user } = useAuth();
@@ -28,6 +32,11 @@ export const OCRVerificationWorkspace: React.FC = () => {
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
   const [pageNum, setPageNum] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [runningOcr, setRunningOcr] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<OCRDiagnostics | null>(null);
+  const [engineSummary, setEngineSummary] = useState('PyMuPDF | Tesseract | Semantic AI');
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -35,26 +44,56 @@ export const OCRVerificationWorkspace: React.FC = () => {
   const [flagNotes, setFlagNotes] = useState('');
   const [reuploadOpen, setReuploadOpen] = useState(false);
   const [reuploadReason, setReuploadReason] = useState('');
+  const [uploadScanOpen, setUploadScanOpen] = useState(false);
+  const [newCertFile, setNewCertFile] = useState<File | null>(null);
+  const [newLetterFile, setNewLetterFile] = useState<File | null>(null);
+  const [uploadingScan, setUploadingScan] = useState(false);
 
   const loadListAndRecord = async (targetId?: string | null) => {
-    const res = await apiRequest<{ results: FDRRecord[] }>('/fdrs/');
-    setFdrList(res.results);
-    const chosen =
-      (targetId ? res.results.find((r) => String(r.id) === targetId) : null) ||
-      res.results.find((r) => r.fdr_number === 'SBI/FDR/2026/084921') ||
-      res.results[0] ||
-      null;
-    if (chosen) {
-      setFdr(chosen);
-      setFields(chosen.ocr_fields || []);
-      const conflictField = chosen.ocr_fields?.find((f) => f.has_conflict) || chosen.ocr_fields?.[0];
-      setSelectedFieldId(conflictField?.id || null);
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await apiRequest<{ results: FDRRecord[] }>('/fdrs/');
+      setFdrList(res.results);
+      const chosen =
+        (targetId ? res.results.find((r) => String(r.id) === targetId) : null) ||
+        res.results.find((r) => r.fdr_number === 'SBI/FDR/2026/084921') ||
+        res.results[0] ||
+        null;
+      if (chosen) {
+        setFdr(chosen);
+        setFields(chosen.ocr_fields || []);
+        setDiagnostics(null);
+        const conflictField = chosen.ocr_fields?.find((f) => f.has_conflict) || chosen.ocr_fields?.[0];
+        setSelectedFieldId(conflictField?.id || null);
+      }
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Unable to load OCR verification workspace.');
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
     loadListAndRecord(searchParams.get('fdr'));
   }, [searchParams.get('fdr')]);
+
+  useEffect(() => {
+    apiRequest<{
+      health: {
+        ollama_connected: boolean;
+        ocr_engines: { tesseract: { available: boolean }; pymupdf: { available: boolean } };
+      };
+    }>('/admin/overview/')
+      .then((res) => {
+        const parts: string[] = [];
+        parts.push(res.health.ocr_engines?.pymupdf?.available ? 'PyMuPDF Ready' : 'PyMuPDF Fallback');
+        parts.push(res.health.ocr_engines?.tesseract?.available ? 'Tesseract Ready' : 'Tesseract Offline');
+        parts.push(res.health.ollama_connected ? 'Ollama Semantic Ready' : 'Regex Consensus');
+        setEngineSummary(parts.join(' | '));
+      })
+      .catch(() => {});
+  }, []);
 
   const selectedField = fields.find((f) => f.id === selectedFieldId) || fields[0] || null;
 
@@ -67,15 +106,84 @@ export const OCRVerificationWorkspace: React.FC = () => {
     setErrorMsg('');
     setFeedback('');
     try {
-      const updated = await apiRequest<FDRRecord>(`/fdrs/${fdr.id}/ocr-action/`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
+      const updated = await apiRequest<FDRRecord & { ocr_diagnostics?: OCRDiagnostics }>(
+        `/fdrs/${fdr.id}/ocr-action/`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
       setFdr(updated);
       setFields(updated.ocr_fields || []);
+      if (updated.ocr_diagnostics) {
+        setDiagnostics(updated.ocr_diagnostics);
+      }
       if (msg) setFeedback(msg);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Action failed.');
+    }
+  };
+
+  const handleRerunOcr = async () => {
+    if (!fdr || runningOcr) return;
+    setRunningOcr(true);
+    setErrorMsg('');
+    setFeedback('');
+    try {
+      const updated = await apiRequest<FDRRecord & { ocr_diagnostics?: OCRDiagnostics }>(
+        `/fdrs/${fdr.id}/ocr-action/`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ action: 'rerun_ocr' }),
+        }
+      );
+      setFdr(updated);
+      setFields(updated.ocr_fields || []);
+      if (updated.ocr_diagnostics) {
+        setDiagnostics(updated.ocr_diagnostics);
+        const d = updated.ocr_diagnostics;
+        setFeedback(
+          `OCR scan completed: PyMuPDF (${d.pdf_text_chars} chars), Tesseract (${d.tesseract_text_chars} chars), ` +
+            `AI fields (${d.llm_fields_extracted}), conflicts found: ${d.conflicts_found}.`
+        );
+      } else {
+        setFeedback('Multi-engine OCR scan completed.');
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'OCR re-scan failed.');
+    } finally {
+      setRunningOcr(false);
+    }
+  };
+
+  const handleUploadReplacement = async () => {
+    if (!fdr || uploadingScan || (!newCertFile && !newLetterFile)) return;
+    setUploadingScan(true);
+    setErrorMsg('');
+    setFeedback('');
+    try {
+      const form = new FormData();
+      form.append('action', 'reupload_files');
+      if (newCertFile) form.append('fdr_certificate', newCertFile);
+      if (newLetterFile) form.append('bank_letter', newLetterFile);
+      const updated = await apiRequest<FDRRecord & { ocr_diagnostics?: OCRDiagnostics }>(
+        `/fdrs/${fdr.id}/ocr-action/`,
+        {
+          method: 'POST',
+          body: form,
+        }
+      );
+      setFdr(updated);
+      setFields(updated.ocr_fields || []);
+      if (updated.ocr_diagnostics) setDiagnostics(updated.ocr_diagnostics);
+      setUploadScanOpen(false);
+      setNewCertFile(null);
+      setNewLetterFile(null);
+      setFeedback('Replacement document uploaded and OCR extraction re-run.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Replacement upload failed.');
+    } finally {
+      setUploadingScan(false);
     }
   };
 
@@ -83,9 +191,18 @@ export const OCRVerificationWorkspace: React.FC = () => {
   const agreedCount = fields.length - conflictFields.length;
   const amountField = fields.find((f) => f.field_key === 'deposit_amount');
   const maturityField = fields.find((f) => f.field_key === 'maturity_date');
+  const selectFieldByKey = (key: string) => {
+    const match = fields.find((f) => f.field_key === key);
+    if (match) setSelectedFieldId(match.id);
+  };
 
-  const fileUrl = fdr?.fdr_certificate || null;
-  const isImageFile = fileUrl ? /\.(png|jpe?g|webp|bmp)$/i.test(fileUrl) : false;
+  const activeFileUrl = pageNum === 1 ? fdr?.fdr_certificate || null : fdr?.bank_letter || null;
+  const activeFilename =
+    pageNum === 1
+      ? fdr?.certificate_filename || `${fdr?.fdr_code || 'FDR'}.pdf`
+      : fdr?.bank_letter_filename || 'Bank Confirmation Letter';
+  const isImageFile = activeFileUrl ? /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i.test(activeFileUrl) : false;
+  const isEmbeddableDoc = activeFileUrl ? /\.(pdf|txt|csv)$/i.test(activeFileUrl) : false;
 
   return (
     <AppShell
@@ -124,6 +241,27 @@ export const OCRVerificationWorkspace: React.FC = () => {
           </div>
         </section>
 
+        {loadError && <ErrorBanner message={loadError} onRetry={() => loadListAndRecord(searchParams.get('fdr'))} />}
+
+        {fdr?.reupload_requested && (
+          <div className="p-gutter-md rounded border border-warm-yellow bg-light-warning-container/40 dark:bg-dark-warning-container/30 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm text-body-sm">
+            <div className="flex items-start sm:items-center gap-gutter-sm">
+              <AlertTriangle className="w-4 h-4 text-warm-yellow shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <span>
+                <strong>Re-upload Requested:</strong> {fdr.reupload_reason || 'Clarification document scan requested.'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUploadScanOpen(true)}
+              className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-md shrink-0"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Upload Replacement Document</span>
+            </button>
+          </div>
+        )}
+
         {feedback && (
           <div className="p-gutter-md rounded bg-light-success-container dark:bg-dark-success-container text-light-on-success-container dark:text-dark-on-success-container text-body-sm">
             {feedback}
@@ -142,11 +280,18 @@ export const OCRVerificationWorkspace: React.FC = () => {
             <div className="px-gutter-lg py-gutter-md border-b border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low flex items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">
                 <FileText className="w-4 h-4 text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true" />
-                <span className="font-title text-title-md truncate">
-                  {fdr?.certificate_filename || `${fdr?.fdr_code || 'FDR'}.pdf`}
-                </span>
+                <span className="font-title text-title-md truncate">{activeFilename}</span>
               </div>
               <div className="flex items-center gap-gutter-xs">
+                <button
+                  type="button"
+                  onClick={() => setUploadScanOpen(true)}
+                  title="Upload or replace document scan"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-light-outline dark:border-dark-outline text-label-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Upload</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(70, z - 10))}
@@ -172,9 +317,9 @@ export const OCRVerificationWorkspace: React.FC = () => {
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                 </button>
-                {fileUrl ? (
+                {activeFileUrl ? (
                   <a
-                    href={fileUrl}
+                    href={activeFileUrl}
                     download
                     aria-label="Download authorized copy"
                     className="p-1.5 rounded border border-light-outline dark:border-dark-outline hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
@@ -220,16 +365,16 @@ export const OCRVerificationWorkspace: React.FC = () => {
                 className="w-full transition-transform duration-150 origin-center"
                 style={{ transform: `scale(${zoom / 100}) rotate(${rotation}deg)` }}
               >
-                {fileUrl && isImageFile ? (
+                {activeFileUrl && isImageFile ? (
                   <img
-                    src={fileUrl}
-                    alt="Uploaded FDR Certificate"
+                    src={activeFileUrl}
+                    alt={pageNum === 1 ? 'Uploaded FDR Certificate' : 'Uploaded Bank Confirmation Letter'}
                     className="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant"
                   />
-                ) : fileUrl && fileUrl.endsWith('.pdf') ? (
+                ) : activeFileUrl && isEmbeddableDoc ? (
                   <iframe
-                    src={fileUrl}
-                    title="Uploaded FDR PDF"
+                    src={activeFileUrl}
+                    title={pageNum === 1 ? 'Uploaded FDR Certificate Document' : 'Uploaded Bank Confirmation Letter'}
                     className="w-full h-[440px] rounded border border-light-outline-variant dark:border-dark-outline-variant bg-white"
                   />
                 ) : pageNum === 1 ? (
@@ -249,54 +394,92 @@ export const OCRVerificationWorkspace: React.FC = () => {
                     </div>
 
                     <div className="grid grid-cols-2 gap-gutter-md text-body-sm">
-                      <div className="p-2 rounded border-2 border-success/60 bg-light-success-container/20">
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('fdr_number')}
+                        className={`text-left p-2 rounded border-2 border-success/60 bg-light-success-container/20 ${
+                          selectedField?.field_key === 'fdr_number' ? 'ring-2 ring-light-secondary' : ''
+                        }`}
+                      >
                         <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
                           FDR NO. (ROI-01)
                         </span>
                         <span className="font-mono text-mono-md font-semibold">{fdr?.fdr_number}</span>
-                      </div>
-                      <div className="p-2 rounded border-2 border-success/60 bg-light-success-container/20">
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('deposit_amount')}
+                        className={`text-left p-2 rounded border-2 border-success/60 bg-light-success-container/20 ${
+                          selectedField?.field_key === 'deposit_amount' ? 'ring-2 ring-light-secondary' : ''
+                        }`}
+                      >
                         <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
                           PRINCIPAL AMOUNT (ROI-06)
                         </span>
                         <span className="font-mono text-mono-md font-semibold">{fdr?.amount_formatted}</span>
-                      </div>
-                      <div className="col-span-2 p-2 rounded border border-light-outline dark:border-dark-outline">
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('account_holder')}
+                        className={`text-left col-span-2 p-2 rounded border border-light-outline dark:border-dark-outline ${
+                          selectedField?.field_key === 'account_holder' ? 'ring-2 ring-light-secondary' : ''
+                        }`}
+                      >
                         <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
                           ACCOUNT HOLDER
                         </span>
                         <span className="font-medium">{fdr?.account_holder}</span>
-                      </div>
-                      <div className="p-2 rounded border border-light-outline dark:border-dark-outline">
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('issue_date')}
+                        className={`text-left p-2 rounded border border-light-outline dark:border-dark-outline ${
+                          selectedField?.field_key === 'issue_date' ? 'ring-2 ring-light-secondary' : ''
+                        }`}
+                      >
                         <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
                           ISSUE DATE
                         </span>
                         <span className="font-mono">{fdr?.issue_date_display}</span>
-                      </div>
-                      <div
-                        className={`p-2 rounded ${
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('maturity_date')}
+                        className={`text-left p-2 rounded ${
                           maturityField?.has_conflict
                             ? 'border-2 border-warm-yellow bg-light-warning-container/40 dark:bg-dark-warning-container/40'
                             : 'border border-light-outline dark:border-dark-outline'
-                        }`}
+                        } ${selectedField?.field_key === 'maturity_date' ? 'ring-2 ring-light-secondary' : ''}`}
                       >
                         <span className="text-label-sm text-light-on-warning-container dark:text-dark-on-warning-container font-semibold block">
                           MATURITY DATE {maturityField?.has_conflict ? '(ROI-08 CONFLICT)' : ''}
                         </span>
                         <span className="font-mono font-semibold">{fdr?.maturity_date_display}</span>
-                      </div>
-                      <div className="p-2 rounded border border-light-outline dark:border-dark-outline">
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('interest_rate')}
+                        className={`text-left p-2 rounded border border-light-outline dark:border-dark-outline ${
+                          selectedField?.field_key === 'interest_rate' ? 'ring-2 ring-light-secondary' : ''
+                        }`}
+                      >
                         <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
                           INTEREST RATE
                         </span>
                         <span className="font-mono">{fdr?.interest_rate}% p.a.</span>
-                      </div>
-                      <div className="p-2 rounded border border-light-outline dark:border-dark-outline">
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectFieldByKey('bank_reference')}
+                        className={`text-left p-2 rounded border border-light-outline dark:border-dark-outline ${
+                          selectedField?.field_key === 'bank_reference' ? 'ring-2 ring-light-secondary' : ''
+                        }`}
+                      >
                         <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block">
                           BANK REFERENCE
                         </span>
                         <span className="font-mono">{fdr?.bank_reference}</span>
-                      </div>
+                      </button>
                     </div>
                   </div>
                 ) : (
@@ -345,13 +528,24 @@ export const OCRVerificationWorkspace: React.FC = () => {
           <section className="lg:col-span-7 flex flex-col gap-gutter-lg">
             {/* Multi-Engine OCR Comparison Matrix */}
             <div className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md">
-              <div className="flex items-center justify-between border-b border-light-outline dark:border-dark-outline pb-gutter-sm">
-                <h2 className="font-title text-title-md">
-                  Multi-Engine OCR Comparison (Critical Fields)
-                </h2>
-                <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
-                  PaddleOCR | Tesseract | EasyOCR
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-outline dark:border-dark-outline pb-gutter-sm">
+                <div>
+                  <h2 className="font-title text-title-md">
+                    Multi-Engine OCR Comparison (Critical Fields)
+                  </h2>
+                  <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
+                    {engineSummary}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={runningOcr || !fdr}
+                  onClick={handleRerunOcr}
+                  className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${runningOcr ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <span>{runningOcr ? 'Scanning...' : 'Re-run OCR Scan'}</span>
+                </button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md text-body-sm">
                 <div className="p-gutter-md rounded border border-success/40 bg-light-success-container/30 dark:bg-dark-success-container/20 flex flex-col gap-1">
@@ -363,13 +557,13 @@ export const OCRVerificationWorkspace: React.FC = () => {
                   </div>
                   <div className="font-mono text-mono-sm grid grid-cols-1 gap-0.5 mt-1">
                     <span>
-                      PaddleOCR: <strong>{amountField?.paddle_value || fdr?.amount_formatted}</strong>
+                      PyMuPDF / Parser: <strong>{amountField?.paddle_value || fdr?.amount_formatted}</strong>
                     </span>
                     <span>
-                      Tesseract: <strong>{amountField?.tesseract_value || fdr?.amount_formatted}</strong>
+                      Tesseract OCR: <strong>{amountField?.tesseract_value || fdr?.amount_formatted}</strong>
                     </span>
                     <span>
-                      EasyOCR: <strong>{amountField?.easyocr_value || fdr?.amount_formatted}</strong>
+                      Semantic AI: <strong>{amountField?.easyocr_value || fdr?.amount_formatted}</strong>
                     </span>
                   </div>
                 </div>
@@ -389,18 +583,45 @@ export const OCRVerificationWorkspace: React.FC = () => {
                   </div>
                   <div className="font-mono text-mono-sm grid grid-cols-1 gap-0.5 mt-1">
                     <span>
-                      PaddleOCR: <strong>{maturityField?.paddle_value || fdr?.maturity_date_display}</strong>
+                      PyMuPDF / Parser: <strong>{maturityField?.paddle_value || fdr?.maturity_date_display}</strong>
                     </span>
                     <span className={maturityField?.has_conflict ? 'text-error dark:text-dark-on-error-container' : ''}>
-                      Tesseract: <strong>{maturityField?.tesseract_value || fdr?.maturity_date_display}</strong>{' '}
+                      Tesseract OCR: <strong>{maturityField?.tesseract_value || fdr?.maturity_date_display}</strong>{' '}
                       {maturityField?.has_conflict ? '(Mismatch)' : ''}
                     </span>
                     <span>
-                      EasyOCR: <strong>{maturityField?.easyocr_value || fdr?.maturity_date_display}</strong>
+                      Semantic AI: <strong>{maturityField?.easyocr_value || fdr?.maturity_date_display}</strong>
                     </span>
                   </div>
                 </div>
               </div>
+
+              {selectedField &&
+                selectedField.field_key !== 'deposit_amount' &&
+                selectedField.field_key !== 'maturity_date' && (
+                  <div className="p-gutter-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-sm flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">Selected Field: {selectedField.field_label} ({selectedField.roi_tag})</span>
+                      <span className="font-mono text-mono-sm">{selectedField.confidence.toFixed(1)}% confidence</span>
+                    </div>
+                    <div className="font-mono text-mono-sm grid grid-cols-1 sm:grid-cols-3 gap-2 mt-1">
+                      <span>PyMuPDF / Parser: <strong>{selectedField.paddle_value}</strong></span>
+                      <span>Tesseract OCR: <strong>{selectedField.tesseract_value}</strong></span>
+                      <span>Semantic AI: <strong>{selectedField.easyocr_value}</strong></span>
+                    </div>
+                  </div>
+                )}
+
+              {diagnostics?.raw_text_preview && (
+                <details className="text-body-sm border border-light-outline dark:border-dark-outline rounded p-gutter-sm bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                  <summary className="cursor-pointer font-label text-label-sm text-light-secondary dark:text-dark-secondary">
+                    Raw Extracted OCR Text Preview ({diagnostics.pdf_text_chars + diagnostics.tesseract_text_chars} chars)
+                  </summary>
+                  <pre className="mt-2 font-mono text-mono-sm whitespace-pre-wrap text-light-on-surface-variant dark:text-dark-on-surface-variant max-h-36 overflow-auto">
+                    {diagnostics.raw_text_preview}
+                  </pre>
+                </details>
+              )}
             </div>
 
             {/* Extracted Fields Table */}
@@ -414,7 +635,14 @@ export const OCRVerificationWorkspace: React.FC = () => {
                 </span>
               </div>
               <div className="divide-y divide-light-outline dark:divide-dark-outline text-body-sm">
-                {fields.map((field) => {
+                {loading && fields.length === 0 ? (
+                  <table className="w-full">
+                    <tbody>
+                      <TableSkeletonRows columns={4} rows={5} />
+                    </tbody>
+                  </table>
+                ) : (
+                  fields.map((field) => {
                   const isSel = selectedField?.id === field.id;
                   return (
                     <div
@@ -459,7 +687,8 @@ export const OCRVerificationWorkspace: React.FC = () => {
                       </span>
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
 
@@ -624,6 +853,45 @@ export const OCRVerificationWorkspace: React.FC = () => {
           setReuploadOpen(false);
           setReuploadReason('');
         }}
+      />
+
+      {/* Upload Replacement Scan Modal */}
+      <ConfirmModal
+        open={uploadScanOpen}
+        title="Upload Replacement Document & Run OCR"
+        confirmLabel={uploadingScan ? 'Uploading...' : 'Upload & Extract'}
+        description={
+          <div className="flex flex-col gap-gutter-md text-body-sm">
+            <p>
+              Attach an updated FDR Certificate (PDF, PNG, JPG, TXT) and/or Bank Confirmation Letter for{' '}
+              <strong>{fdr?.fdr_number}</strong>. OCR extraction will run automatically after upload.
+            </p>
+            <label className="flex flex-col gap-1">
+              <span className="text-label-sm font-semibold">FDR Certificate Scan</span>
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt"
+                onChange={(e) => setNewCertFile(e.target.files?.[0] || null)}
+                className="text-body-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-label-sm font-semibold">Bank Confirmation Letter (Optional)</span>
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt"
+                onChange={(e) => setNewLetterFile(e.target.files?.[0] || null)}
+                className="text-body-sm"
+              />
+            </label>
+          </div>
+        }
+        onCancel={() => {
+          setUploadScanOpen(false);
+          setNewCertFile(null);
+          setNewLetterFile(null);
+        }}
+        onConfirm={handleUploadReplacement}
       />
     </AppShell>
   );

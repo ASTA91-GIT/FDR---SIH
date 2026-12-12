@@ -52,6 +52,14 @@ export interface RuleFinding {
   text: string;
 }
 
+export interface OCRDiagnostics {
+  pdf_text_chars: number;
+  tesseract_text_chars: number;
+  llm_fields_extracted: number;
+  conflicts_found: number;
+  raw_text_preview: string;
+}
+
 export interface FDRRecord {
   id: number;
   fdr_code: string;
