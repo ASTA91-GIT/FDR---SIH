@@ -1,26 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, FileCheck, Files, UploadCloud } from 'lucide-react';
+import { ArrowRight, Building2, CheckCircle2, FileCheck, Files, Lock, UploadCloud } from 'lucide-react';
 import { apiRequest } from '../api';
 import { AppShell } from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
-import { FDRRecord, RegulatorySettings } from '../types';
+import { FDRRecord, Institution, RegulatorySettings } from '../types';
+
+const NEW_INSTITUTION_OPTION = '__NEW__';
 
 export const NewFDRSubmission: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const isInstitutionUser = user?.role === 'INSTITUTION';
 
   const [ruleProfile, setRuleProfile] = useState('AICTE-STD-2026');
-  const [institutionName, setInstitutionName] = useState(
-    user?.institution_name || 'National Institute of Engineering & Technology'
-  );
-  const [aicteId, setAicteId] = useState(user?.institution_aicte_id || '1-4829104821');
-  const [address, setAddress] = useState(
-    'Plot 42, Knowledge Corridor, Shivajinagar, Pune, Maharashtra 411005'
-  );
-  const [authorizedRep, setAuthorizedRep] = useState(
-    'Institutional Nodal Officer (NIET Pune)'
-  );
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [selectedInstId, setSelectedInstId] = useState<string>('');
+  const [institutionName, setInstitutionName] = useState('');
+  const [aicteId, setAicteId] = useState('');
+  const [address, setAddress] = useState('');
+  const [authorizedRep, setAuthorizedRep] = useState('');
 
   const [fdrNumber, setFdrNumber] = useState('');
   const [bankName, setBankName] = useState('');
@@ -36,6 +35,9 @@ export const NewFDRSubmission: React.FC = () => {
   const [certFile, setCertFile] = useState<File | null>(null);
   const [letterFile, setLetterFile] = useState<File | null>(null);
   const [addFile, setAddFile] = useState<File | null>(null);
+  const [activeUploadSlot, setActiveUploadSlot] = useState<'cert' | 'letter' | 'additional' | null>(
+    null
+  );
 
   const certRef = useRef<HTMLInputElement>(null);
   const letterRef = useRef<HTMLInputElement>(null);
@@ -45,15 +47,55 @@ export const NewFDRSubmission: React.FC = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const applyInstitution = (inst: Institution) => {
+    setSelectedInstId(String(inst.id));
+    setInstitutionName(inst.name);
+    setAicteId(inst.aicte_id);
+    setAddress(inst.address || '');
+    setAuthorizedRep(inst.authorized_rep || '');
+    setAccountHolder(
+      `Jointly in name of ${inst.short_name || inst.name} & Regional Officer, AICTE`
+    );
+  };
+
   useEffect(() => {
-    apiRequest<{ settings: RegulatorySettings }>('/admin/overview/')
-      .then((res) => setRuleProfile(res.settings.rule_profile_code))
+    apiRequest<{ settings: RegulatorySettings; institutions: Institution[] }>('/admin/overview/')
+      .then((res) => {
+        setRuleProfile(res.settings.rule_profile_code);
+        const list = res.institutions || [];
+        setInstitutions(list);
+        if (list.length > 0) {
+          const matched =
+            (user?.institution ? list.find((i) => i.id === user.institution) : null) || list[0];
+          applyInstitution(matched);
+        } else {
+          setSelectedInstId(NEW_INSTITUTION_OPTION);
+        }
+      })
       .catch(() => {});
-  }, []);
+  }, [user?.institution]);
+
+  const handleInstitutionSelect = (val: string) => {
+    setSelectedInstId(val);
+    if (val === NEW_INSTITUTION_OPTION) {
+      setInstitutionName('');
+      setAicteId('');
+      setAddress('');
+      setAuthorizedRep('');
+      setAccountHolder('Jointly in name of Institution & Regional Officer, AICTE');
+      return;
+    }
+    const found = institutions.find((i) => String(i.id) === val);
+    if (found) applyInstitution(found);
+  };
 
   const handleSubmit = async (isDraft: boolean) => {
     setError('');
     setNotice('');
+    if (!institutionName.trim() || !aicteId.trim()) {
+      setError('Please provide both Institution Name and AICTE Permanent ID.');
+      return;
+    }
     if (!fdrNumber.trim() || !bankName.trim() || !issueDate || !maturityDate) {
       setError('Please complete FDR Number, Bank Name, Issue Date, and Maturity Date.');
       return;
@@ -124,17 +166,44 @@ export const NewFDRSubmission: React.FC = () => {
 
         {/* Section A: Institution Details */}
         <section className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
-          <h2 className="font-title text-title-lg border-b border-light-outline dark:border-dark-outline pb-gutter-sm">
-            A. Institution Details
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm border-b border-light-outline dark:border-dark-outline pb-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <Building2 className="w-4 h-4 text-light-primary dark:text-dark-primary" aria-hidden="true" />
+              <h2 className="font-title text-title-lg">A. Institution Details</h2>
+            </div>
+            {isInstitutionUser ? (
+              <span className="inline-flex items-center gap-1.5 text-label-sm font-mono px-2 py-0.5 rounded bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant self-start sm:self-auto">
+                <Lock className="w-3 h-3" aria-hidden="true" />
+                <span>Assigned Institution</span>
+              </span>
+            ) : (
+              <select
+                aria-label="Select institution or register new"
+                value={selectedInstId}
+                onChange={(e) => handleInstitutionSelect(e.target.value)}
+                className="px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container-low text-body-sm"
+              >
+                {institutions.map((inst) => (
+                  <option key={inst.id} value={String(inst.id)}>
+                    {inst.short_name} ({inst.aicte_id})
+                  </option>
+                ))}
+                <option value={NEW_INSTITUTION_OPTION}>+ Register New Institution</option>
+              </select>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md">Institution Name</span>
               <input
                 type="text"
                 value={institutionName}
+                readOnly={isInstitutionUser}
                 onChange={(e) => setInstitutionName(e.target.value)}
-                className="px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-md"
+                placeholder="e.g. National Institute of Engineering & Technology"
+                className={`px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-md ${
+                  isInstitutionUser ? 'opacity-80 cursor-not-allowed' : ''
+                }`}
               />
             </label>
             <label className="flex flex-col gap-gutter-xs">
@@ -142,8 +211,12 @@ export const NewFDRSubmission: React.FC = () => {
               <input
                 type="text"
                 value={aicteId}
+                readOnly={isInstitutionUser}
                 onChange={(e) => setAicteId(e.target.value)}
-                className="px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low font-mono text-mono-md"
+                placeholder="e.g. 1-4829104821"
+                className={`px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low font-mono text-mono-md ${
+                  isInstitutionUser ? 'opacity-80 cursor-not-allowed' : ''
+                }`}
               />
             </label>
             <label className="flex flex-col gap-gutter-xs md:col-span-2">
@@ -152,6 +225,7 @@ export const NewFDRSubmission: React.FC = () => {
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+                placeholder="Campus street address, city, state, PIN code"
                 className="px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-md"
               />
             </label>
@@ -161,6 +235,7 @@ export const NewFDRSubmission: React.FC = () => {
                 type="text"
                 value={authorizedRep}
                 onChange={(e) => setAuthorizedRep(e.target.value)}
+                placeholder="e.g. Institutional Nodal Officer / Principal"
                 className="px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-md"
               />
             </label>
@@ -263,92 +338,96 @@ export const NewFDRSubmission: React.FC = () => {
             C. Document Upload
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
-            {/* Slot 1: FDR Certificate */}
-            <div
-              onClick={() => certRef.current?.click()}
-              className="cursor-pointer border border-dashed border-light-secondary dark:border-dark-secondary rounded-md p-gutter-lg flex flex-col items-center text-center gap-gutter-sm bg-light-primary-container/30 dark:bg-dark-primary-container/20"
-            >
-              <input
-                ref={certRef}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.txt"
-                className="hidden"
-                onChange={(e) => setCertFile(e.target.files?.[0] || null)}
-              />
-              <UploadCloud className="w-6 h-6 text-light-primary dark:text-dark-primary" aria-hidden="true" />
-              <p className="font-title text-title-md">FDR Certificate (Required)</p>
-              <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                PDF or 300 DPI scan, max 10 MB
-              </p>
-              {certFile ? (
-                <div className="w-full mt-gutter-xs p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-left">
-                  <div className="flex items-center justify-between text-body-sm">
-                    <span className="font-mono truncate">{certFile.name}</span>
-                    <span className="text-success font-medium">Ready</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-light-surface-container-high dark:bg-dark-surface-container-high rounded mt-1">
-                    <div className="h-full bg-success rounded" style={{ width: '100%' }} />
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="mt-auto px-gutter-md py-1.5 rounded border border-light-secondary text-label-md text-light-secondary dark:text-dark-secondary"
+            {[
+              {
+                key: 'cert' as const,
+                title: 'FDR Certificate (Required)',
+                hint: 'PDF or 300 DPI scan, max 10 MB',
+                cta: 'Select Certificate',
+                file: certFile,
+                setFile: setCertFile,
+                inputRef: certRef,
+                Icon: UploadCloud,
+              },
+              {
+                key: 'letter' as const,
+                title: 'Supporting Bank Certificate',
+                hint: 'Drop PDF here or browse workstation',
+                cta: 'Select File',
+                file: letterFile,
+                setFile: setLetterFile,
+                inputRef: letterRef,
+                Icon: FileCheck,
+              },
+              {
+                key: 'additional' as const,
+                title: 'Additional Documents',
+                hint: 'Board resolution or affidavit (optional)',
+                cta: 'Select File',
+                file: addFile,
+                setFile: setAddFile,
+                inputRef: addRef,
+                Icon: Files,
+              },
+            ].map(({ key, title, hint, cta, file, setFile, inputRef, Icon }) => {
+              const isActive = activeUploadSlot === key;
+              return (
+                <div
+                  key={key}
+                  onClick={() => {
+                    setActiveUploadSlot(key);
+                    inputRef.current?.click();
+                  }}
+                  className={`cursor-pointer border border-dashed rounded-md p-gutter-lg flex flex-col items-center text-center gap-gutter-sm transition-colors ${
+                    isActive
+                      ? 'border-light-secondary dark:border-dark-secondary bg-light-primary-container/30 dark:bg-dark-primary-container/20'
+                      : 'border-light-outline-variant dark:border-dark-outline-variant hover:border-light-secondary/60 dark:hover:border-dark-secondary/60'
+                  }`}
                 >
-                  Select Certificate
-                </button>
-              )}
-            </div>
-
-            {/* Slot 2: Bank Letter */}
-            <div
-              onClick={() => letterRef.current?.click()}
-              className="cursor-pointer border border-dashed border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col items-center text-center gap-gutter-sm"
-            >
-              <input
-                ref={letterRef}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.txt"
-                className="hidden"
-                onChange={(e) => setLetterFile(e.target.files?.[0] || null)}
-              />
-              <FileCheck className="w-6 h-6 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" />
-              <p className="font-title text-title-md">Supporting Bank Certificate</p>
-              <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {letterFile ? letterFile.name : 'Drop PDF here or browse workstation'}
-              </p>
-              <button
-                type="button"
-                className="mt-auto px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-md"
-              >
-                {letterFile ? 'Change File' : 'Select File'}
-              </button>
-            </div>
-
-            {/* Slot 3: Additional Docs */}
-            <div
-              onClick={() => addRef.current?.click()}
-              className="cursor-pointer border border-dashed border-light-outline-variant dark:border-dark-outline-variant rounded-md p-gutter-lg flex flex-col items-center text-center gap-gutter-sm"
-            >
-              <input
-                ref={addRef}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.txt"
-                className="hidden"
-                onChange={(e) => setAddFile(e.target.files?.[0] || null)}
-              />
-              <Files className="w-6 h-6 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" />
-              <p className="font-title text-title-md">Additional Documents</p>
-              <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {addFile ? addFile.name : 'Board resolution or affidavit (optional)'}
-              </p>
-              <button
-                type="button"
-                className="mt-auto px-gutter-md py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-md"
-              >
-                {addFile ? 'Change File' : 'Select File'}
-              </button>
-            </div>
+                  <input
+                    ref={inputRef}
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.txt"
+                    className="hidden"
+                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                  />
+                  <Icon
+                    className={`w-6 h-6 ${
+                      isActive
+                        ? 'text-light-primary dark:text-dark-primary'
+                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <p className="font-title text-title-md">{title}</p>
+                  <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {hint}
+                  </p>
+                  {file ? (
+                    <div className="w-full mt-gutter-xs p-gutter-sm rounded bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline text-left">
+                      <div className="flex items-center justify-between text-body-sm gap-2">
+                        <span className="font-mono truncate">{file.name}</span>
+                        <span className="text-success font-medium shrink-0">Ready</span>
+                      </div>
+                      <div className="h-1.5 w-full bg-light-surface-container-high dark:bg-dark-surface-container-high rounded mt-1">
+                        <div className="h-full bg-success rounded" style={{ width: '100%' }} />
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`mt-auto px-gutter-md py-1.5 rounded border text-label-md transition-colors ${
+                        isActive
+                          ? 'border-light-secondary text-light-secondary dark:text-dark-secondary'
+                          : 'border-light-outline-variant dark:border-dark-outline-variant'
+                      }`}
+                    >
+                      {cta}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
 

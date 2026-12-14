@@ -316,6 +316,8 @@ def fdr_list_create(request):
     data = request.data
     aicte_id = (data.get('aicte_id') or '').strip()
     inst_name = (data.get('institution_name') or '').strip()
+    inst_addr = (data.get('institution_address') or '').strip()
+    auth_rep = (data.get('authorized_rep') or '').strip()
     institution = None
     if request.user.role == User.ROLE_INSTITUTION and request.user.institution:
         institution = request.user.institution
@@ -328,9 +330,19 @@ def fdr_list_create(request):
             name=inst_name or 'New AICTE Institution',
             short_name=(inst_name[:30] if inst_name else 'New Institution'),
             aicte_id=aicte_id or f"1-{timezone.now().strftime('%H%M%S%f')[:10]}",
-            address=data.get('institution_address', ''),
-            authorized_rep=data.get('authorized_rep', ''),
+            address=inst_addr,
+            authorized_rep=auth_rep,
         )
+    else:
+        changed = False
+        if inst_addr and inst_addr != institution.address:
+            institution.address = inst_addr
+            changed = True
+        if auth_rep and auth_rep != institution.authorized_rep:
+            institution.authorized_rep = auth_rep
+            changed = True
+        if changed:
+            institution.save()
 
     fdr_number = (data.get('fdr_number') or '').strip()
     bank_name = (data.get('bank_name') or '').strip()
